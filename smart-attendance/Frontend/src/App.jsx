@@ -167,12 +167,12 @@ function App() {
     setScanHistory([]); setFinalized(false); setAttendanceSummary(null); setMessage("");
   };
 
-  async function handleGetStudents() {
+  async function handleGetStudents(forceRefresh = false) {
     if (!className) { setMessage("Please select a class first."); return; }
     try {
       setLoading(true); setMessage("");
       const [studentsRes, statusRes] = await Promise.all([
-        fetchStudents(className), getAttendanceStatus(className),
+        fetchStudents(className, forceRefresh), getAttendanceStatus(className),
       ]);
 
       const attMap = new Map(
@@ -187,11 +187,12 @@ function App() {
       setFinalized(Boolean(statusRes.finalized));
       setSession(null); setScannerOpen(false); setScanHistory([]);
 
+      const cacheNote = studentsRes.cached ? " ⚡ (instant cache)" : "";
       const msg = statusRes.finalized
-        ? `Today's attendance is finalized. Present: ${statusRes.present}, Absent: ${statusRes.absent}.`
-        : `${formatted.length} students loaded. Present: ${statusRes.present}, Absent: ${statusRes.absent}, Pending: ${statusRes.pending}.`;
+        ? `Today's attendance is finalized. Present: ${statusRes.present}, Absent: ${statusRes.absent}.${cacheNote}`
+        : `${formatted.length} students loaded${cacheNote}. Present: ${statusRes.present}, Absent: ${statusRes.absent}, Pending: ${statusRes.pending}.`;
       setMessage(msg);
-      showToast(`${formatted.length} students loaded for ${className}`, "success");
+      showToast(`${formatted.length} students loaded for ${className}${studentsRes.cached ? " (cached)" : ""}`, "success");
     } catch (e) {
       setMessage(`❌ ${e.message}`);
       showToast(e.message, "error");
@@ -347,9 +348,25 @@ function App() {
                   {classes.map(c => <option value={c} key={c}>{c}</option>)}
                 </select>
               </div>
-              <button className="btn btn-primary primary-button" onClick={handleGetStudents} disabled={loading || !className}>
-                {loading ? "Loading..." : "Load Students"}
-              </button>
+              <div className="class-action-buttons">
+                <button
+                  type="button"
+                  className="btn btn-primary primary-button"
+                  onClick={() => handleGetStudents(false)}
+                  disabled={loading || !className}
+                >
+                  {loading ? "Loading..." : "Load Students"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost sync-sheets-btn"
+                  onClick={() => handleGetStudents(true)}
+                  disabled={loading || !className}
+                  title="Force bypass Redis cache and fetch fresh roster from Google Sheets"
+                >
+                  🔄 Sync Sheets
+                </button>
+              </div>
             </div>
           )}
         </section>

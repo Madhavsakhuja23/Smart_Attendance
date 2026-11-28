@@ -1,5 +1,6 @@
 const Teacher = require("../models/Teacher");
 const AttendanceCommand = require("../models/AttendanceCommand");
+const { getCachedData, setCachedData, delCachedData } = require("../config/redis");
 // =========================
 // ADD-ON CONNECTION STATUS
 // =========================
@@ -296,6 +297,22 @@ const submitAddonCommandResult = async (req, res) => {
 
         await command.save();
 
+        // Cache student roster in Redis for instant future loads (TTL: 2 hours)
+        if (
+            command.type === "FETCH_STUDENTS" &&
+            status === "COMPLETED" &&
+            result &&
+            Array.isArray(result.students)
+        ) {
+            const className = String(command.payload?.className || "").trim();
+            if (className) {
+                const cacheKey = `cache:students:${teacher.teacherId}:${className}`;
+                setCachedData(cacheKey, result, 7200).catch(err => {
+                    console.warn("[Redis] Failed to cache students:", err.message);
+                });
+            }
+        }
+
         return res.status(200).json({
             status: "success",
             message: "Command result stored."
@@ -374,6 +391,50 @@ const createAttendanceCommand = async (req, res) => {
                 status: "error",
                 message: "No Google Sheet is connected."
             });
+        }
+
+        const className = String(payload.className || "").trim();
+        const forceRefresh = Boolean(payload.forceRefresh);
+        const cacheKey = `cache:students:${teacher.teacherId}:${className}`;
+
+        // Redis cache check for FETCH_STUDENTS
+        if (type === "FETCH_STUDENTS" && className) {
+            if (forceRefresh) {
+                // Invalidate cache if teacher explicitly requested fresh sync
+                await delCachedData(cacheKey);
+            } else {
+                const cachedRoster = await getCachedData(cacheKey);
+                if (
+                    cachedRoster &&
+                    Array.isArray(cachedRoster.students) &&
+                    cachedRoster.students.length > 0
+                ) {
+                    // CACHE HIT! Create completed command directly (instant return <20ms)
+                    const command = await AttendanceCommand.create({
+                        teacherId: teacher.teacherId,
+                        spreadsheetId: teacher.connectedSpreadsheetId,
+                        type,
+                        payload,
+                        status: "COMPLETED",
+                        result: {
+                            ...cachedRoster,
+                            cached: true
+                        },
+                        processedAt: new Date(),
+                        expiresAt: new Date(Date.now() + 2 * 60 * 1000)
+                    });
+
+                    return res.status(201).json({
+                        status: "success",
+                        commandId: command._id.toString(),
+                        cached: true,
+                        result: {
+                            ...cachedRoster,
+                            cached: true
+                        }
+                    });
+                }
+            }
         }
 
         const command = await AttendanceCommand.create({

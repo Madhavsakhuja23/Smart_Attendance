@@ -4,14 +4,20 @@ import { BACKEND_URL } from "../config";
 // FETCH STUDENTS
 // =========================================================
 
-export async function fetchStudents(className) {
-    const { commandId } =
+export async function fetchStudents(className, forceRefresh = false) {
+    const { commandId, cached, result } =
         await createAttendanceCommand(
             "FETCH_STUDENTS",
             {
-                className
+                className,
+                forceRefresh
             }
         );
+
+    // If cache hit, return immediately (< 20ms)
+    if (cached && result) {
+        return result;
+    }
 
     return await waitForAttendanceCommand(
         commandId,
