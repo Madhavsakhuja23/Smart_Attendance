@@ -39,35 +39,51 @@ const FRONTEND_URL =
 
 const isProduction = process.env.NODE_ENV === "production";
 
-const allowedOrigins = isProduction
-    ? [FRONTEND_URL, "https://www.smartattendancesystem.in", "https://smartattendancesystem.in"]
-    : [
-        "http://localhost:5173",
-        "http://localhost:5174",
-        "http://localhost:5175",
-        "http://localhost:5176",
-        "http://localhost:3000",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:5174",
-        "http://127.0.0.1:5175",
-        "http://127.0.0.1:5176",
-        "http://127.0.0.1:3000",
-        FRONTEND_URL
-    ];
+// Base origins that are ALWAYS allowed (both with and without www)
+const allowedOrigins = [
+    "https://www.smartattendancesystem.in",
+    "https://smartattendancesystem.in",
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://localhost:5175",
+    "http://localhost:5176",
+    "http://localhost:3000",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174",
+    "http://127.0.0.1:5175",
+    "http://127.0.0.1:5176",
+    "http://127.0.0.1:3000"
+];
+
+if (FRONTEND_URL && !allowedOrigins.includes(FRONTEND_URL)) {
+    allowedOrigins.push(FRONTEND_URL);
+}
+
+const isAllowedOrigin = (origin) => {
+    if (!origin) return true;
+    if (allowedOrigins.includes(origin)) return true;
+
+    // Matches any smartattendancesystem.in domain or subdomain (with or without www)
+    if (/^https?:\/\/([a-zA-Z0-9-]+\.)*smartattendancesystem\.in$/.test(origin)) {
+        return true;
+    }
+
+    // Matches any localhost or 127.0.0.1 dev server port
+    if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return true;
+    }
+
+    // Matches Vercel deployment URLs
+    if (/^https:\/\/.*\.vercel\.app$/.test(origin)) {
+        return true;
+    }
+
+    return false;
+};
 
 const corsOptions = {
     origin: function (origin, callback) {
-        // Allow server-to-server requests (Add-on UrlFetchApp, Postman, curl)
-        if (!origin) {
-            return callback(null, true);
-        }
-
-        if (allowedOrigins.includes(origin)) {
-            return callback(null, true);
-        }
-
-        // In development, allow any local dev server port
-        if (!isProduction && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        if (isAllowedOrigin(origin)) {
             return callback(null, true);
         }
 
