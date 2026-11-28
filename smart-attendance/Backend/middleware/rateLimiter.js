@@ -64,9 +64,26 @@ const generalLimiter = rateLimit({
 });
 
 
+// ─────────────────────────────────────────────
+// PASSWORD RESET — 5 attempts / 15 min / IP
+// ─────────────────────────────────────────────
+
+const passwordResetLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        status: "error",
+        message: "Too many password reset attempts. Please try again in 15 minutes."
+    }
+});
+
+
 module.exports = {
     loginLimiter,
     registerLimiter,
     pairingLimiter,
-    generalLimiter
+    generalLimiter,
+    passwordResetLimiter
 };

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Routes, Route, Link, useNavigate, useLocation } from "react-router-dom";
+import { Routes, Route, Link, useNavigate, useLocation, Navigate } from "react-router-dom";
 import Login from "./components/Login";
 import Register from "./components/Register";
 import SetupPage from "./components/SetupPage";
@@ -19,6 +19,11 @@ import Support from "./pages/Support";
 import FAQ from "./pages/FAQ";
 import About from "./pages/About";
 import GoogleSheets from "./pages/GoogleSheets";
+import NotFound from "./pages/NotFound";
+import AdminDashboard from "./pages/AdminDashboard";
+
+import ForgotPassword from "./components/ForgotPassword";
+import ResetPassword from "./components/ResetPassword";
 
 import { getTeacherClasses, getTeacherProfile } from "./api/backendApi";
 import { fetchStudents, createSession, markPresent, finalizeDay, getAttendanceStatus } from "./services/api";
@@ -122,7 +127,11 @@ function App() {
         setClasses([]);
       }
       showToast(`Welcome back, ${teacherData.name?.split(" ")[0]}!`, "success");
-      navigate("/dashboard");
+      if (teacherData?.role === "admin") {
+        navigate("/admin");
+      } else {
+        navigate("/dashboard");
+      }
     } finally { setLoadingClasses(false); }
   };
 
@@ -615,14 +624,14 @@ function App() {
             className="brand-area"
             onClick={() => {
               setMobileMenuOpen(false);
-              navigate("/");
+              navigate(teacher?.role === "admin" ? "/admin" : "/");
             }}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 setMobileMenuOpen(false);
-                navigate("/");
+                navigate(teacher?.role === "admin" ? "/admin" : "/");
               }
             }}
           >
@@ -647,10 +656,19 @@ function App() {
             {teacher ? (
               <>
                 <nav className="nav-links">
+                  {teacher.role === "admin" && (
+                    <Link
+                      to="/admin"
+                      className={location.pathname === "/admin" || (location.pathname === "/" && teacher.role === "admin") ? "nav-link active admin-nav-link" : "nav-link admin-nav-link"}
+                      onClick={() => setMobileMenuOpen(false)}
+                    >
+                      🛡️ Admin Portal
+                    </Link>
+                  )}
                   <Link
                     to="/dashboard"
                     className={
-                      location.pathname === "/dashboard" || location.pathname === "/"
+                      location.pathname === "/dashboard" || (location.pathname === "/" && teacher.role !== "admin")
                         ? "nav-link active"
                         : "nav-link"
                     }
@@ -667,9 +685,14 @@ function App() {
                   </Link>
                 </nav>
                 <div className="teacher-mini">
-                  <div className="teacher-avatar">{teacher.name?.charAt(0)?.toUpperCase()}</div>
+                  <div className={`teacher-avatar ${teacher.role === "admin" ? "avatar-admin-badge" : ""}`}>
+                    {teacher.name?.charAt(0)?.toUpperCase()}
+                  </div>
                   <div className="teacher-info-text">
-                    <strong>{teacher.name}</strong>
+                    <strong style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                      {teacher.name}
+                      {teacher.role === "admin" && <span className="header-admin-pill">ADMIN</span>}
+                    </strong>
                     <span>{teacher.teacherId}</span>
                   </div>
                 </div>
@@ -726,10 +749,18 @@ function App() {
       {/* Route Views */}
       <div className="route-content">
         <Routes>
-          <Route path="/" element={renderDashboard()} />
-          <Route path="/dashboard" element={renderDashboard()} />
           <Route
-            path="/login"
+            path="/"
+            element={
+              teacher ? (
+                teacher.role === "admin" ? <AdminDashboard user={teacher} /> : renderDashboard()
+              ) : (
+                <Login onLogin={handleLogin} onSwitchToRegister={() => navigate("/register")} />
+              )
+            }
+          />
+          <Route
+            path="/dashboard"
             element={
               teacher ? (
                 renderDashboard()
@@ -739,12 +770,36 @@ function App() {
             }
           />
           <Route
+            path="/admin"
+            element={
+              teacher ? (
+                teacher.role === "admin" ? (
+                  <AdminDashboard user={teacher} />
+                ) : (
+                  <Navigate to="/dashboard" replace />
+                )
+              ) : (
+                <Login onLogin={handleLogin} onSwitchToRegister={() => navigate("/register")} />
+              )
+            }
+          />
+          <Route
+            path="/login"
+            element={
+              teacher ? (
+                <Navigate to={teacher.role === "admin" ? "/admin" : "/dashboard"} replace />
+              ) : (
+                <Login onLogin={handleLogin} onSwitchToRegister={() => navigate("/register")} />
+              )
+            }
+          />
+          <Route
             path="/register"
             element={
               teacher ? (
-                renderDashboard()
+                <Navigate to={teacher.role === "admin" ? "/admin" : "/dashboard"} replace />
               ) : (
-                <Register onRegister={(t) => { setTeacher(t); navigate("/dashboard"); }} onSwitchToLogin={() => navigate("/login")} />
+                <Register onRegister={(t) => { setTeacher(t); navigate(t.role === "admin" ? "/admin" : "/dashboard"); }} onSwitchToLogin={() => navigate("/login")} />
               )
             }
           />
@@ -768,6 +823,29 @@ function App() {
           <Route path="/faq" element={<FAQ />} />
           <Route path="/about" element={<About />} />
           <Route path="/google-sheets" element={<GoogleSheets />} />
+
+          {/* Password Recovery */}
+          <Route
+            path="/forgot-password"
+            element={
+              teacher ? renderDashboard() : <ForgotPassword />
+            }
+          />
+          <Route
+            path="/reset-password"
+            element={
+              teacher ? renderDashboard() : <ResetPassword />
+            }
+          />
+          <Route
+            path="/reset-password/:token"
+            element={
+              teacher ? renderDashboard() : <ResetPassword />
+            }
+          />
+
+          {/* 404 Catch-All */}
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
 

@@ -97,6 +97,22 @@ const teacherSchema = new mongoose.Schema(
         },
 
         // ==========================================
+        // PASSWORD RESET
+        // ==========================================
+
+        resetTokenHash: {
+            type: String,
+            required: false,
+            default: null
+        },
+
+        resetTokenExpires: {
+            type: Date,
+            required: false,
+            default: null
+        },
+
+        // ==========================================
 
         role: {
             type: String,
@@ -125,8 +141,9 @@ const teacherSchema = new mongoose.Schema(
     }
 );
 
-// Indexes for fast lookup during add-on auth and pairing
+// Indexes for fast lookup during add-on auth, pairing, and password reset
 teacherSchema.index({ connectionTokenHash: 1 });
 teacherSchema.index({ pairingCodeHash: 1 });
+teacherSchema.index({ resetTokenHash: 1 });
 
 module.exports = mongoose.model("Teacher", teacherSchema);

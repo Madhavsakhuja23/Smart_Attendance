@@ -1,3 +1,5 @@
+require("dotenv").config();
+
 const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
@@ -11,8 +13,6 @@ const adminRoutes = require("./routes/adminRoutes");
 const authRoutes = require("./routes/authRoutes");
 const teacherRoutes = require("./routes/teacherRoutes");
 const addonRoutes = require("./routes/addonRoutes");
-
-dotenv.config();
 
 const app = express();
 
@@ -44,17 +44,20 @@ const allowedOrigins = isProduction
     : [
         "http://localhost:5173",
         "http://localhost:5174",
+        "http://localhost:5175",
+        "http://localhost:5176",
+        "http://localhost:3000",
         "http://127.0.0.1:5173",
         "http://127.0.0.1:5174",
+        "http://127.0.0.1:5175",
+        "http://127.0.0.1:5176",
+        "http://127.0.0.1:3000",
         FRONTEND_URL
     ];
 
 const corsOptions = {
     origin: function (origin, callback) {
-
-        // Allow server-to-server requests (Add-on UrlFetchApp, Postman)
-        // These have no Origin header. This is safe because
-        // all sensitive endpoints require Bearer token auth.
+        // Allow server-to-server requests (Add-on UrlFetchApp, Postman, curl)
         if (!origin) {
             return callback(null, true);
         }
@@ -63,22 +66,28 @@ const corsOptions = {
             return callback(null, true);
         }
 
-        return callback(
-            new Error("Not allowed by CORS")
-        );
+        // In development, allow any local dev server port
+        if (!isProduction && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+            return callback(null, true);
+        }
+
+        return callback(null, false);
     },
 
     methods: [
         "GET",
         "POST",
         "PUT",
+        "PATCH",
         "DELETE",
         "OPTIONS"
     ],
 
     allowedHeaders: [
         "Content-Type",
-        "Authorization"
+        "Authorization",
+        "X-Requested-With",
+        "Accept"
     ],
 
     credentials: false,

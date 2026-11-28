@@ -101,6 +101,12 @@ export default function Login({ onLogin, onSwitchToRegister }) {
             </div>
           </div>
 
+          <div className="forgot-password-row">
+            <Link to="/forgot-password" className="auth-link-btn forgot-password-link">
+              Forgot password?
+            </Link>
+          </div>
+
           {error && (
             <div className="alert error auth-alert" role="alert">
               <span>⚠ {error}</span>
