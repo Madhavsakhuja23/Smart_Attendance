@@ -14,7 +14,7 @@ export async function fetchStudents(className, forceRefresh = false) {
             }
         );
 
-    // If cache hit, return immediately (< 20ms)
+    // If cache hit, return immediately
     if (cached && result) {
         return result;
     }
@@ -147,15 +147,23 @@ export async function getAttendanceCommandResult(
 // ATTENDANCE STATUS
 // =========================================================
 
-export function getAttendanceStatus(className) {
-    return attendanceCommand(
-        "GET_ATTENDANCE_STATUS",
-        {
-            className
-        },
-        {
-            timeout: 30000
-        }
+export async function getAttendanceStatus(className, forceRefresh = false) {
+    const { commandId, cached, result } =
+        await createAttendanceCommand(
+            "GET_ATTENDANCE_STATUS",
+            {
+                className,
+                forceRefresh
+            }
+        );
+
+    if (cached && result) {
+        return result;
+    }
+
+    return await waitForAttendanceCommand(
+        commandId,
+        { timeout: 30000 }
     );
 }
 

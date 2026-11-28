@@ -297,7 +297,7 @@ const submitAddonCommandResult = async (req, res) => {
 
         await command.save();
 
-        // Cache student roster in Redis for instant future loads (TTL: 2 hours)
+        // Cache student roster in Redis for instant future loads
         if (
             command.type === "FETCH_STUDENTS" &&
             status === "COMPLETED" &&
@@ -307,9 +307,40 @@ const submitAddonCommandResult = async (req, res) => {
             const className = String(command.payload?.className || "").trim();
             if (className) {
                 const cacheKey = `cache:students:${teacher.teacherId}:${className}`;
-                setCachedData(cacheKey, result, 7200).catch(err => {
+                console.log(`[Redis SET] Caching ${result.students.length} students for "${className}"`);
+                setCachedData(cacheKey, result).catch(err => {
                     console.warn("[Redis] Failed to cache students:", err.message);
                 });
+            }
+        }
+
+        // Cache attendance status in Redis (TTL: 10 mins or 24h if finalized)
+        if (
+            command.type === "GET_ATTENDANCE_STATUS" &&
+            status === "COMPLETED" &&
+            result
+        ) {
+            const className = String(command.payload?.className || "").trim();
+            if (className) {
+                const statusCacheKey = `cache:status:${teacher.teacherId}:${className}`;
+                const statusTtl = result.finalized ? 86400 : 600;
+                console.log(`[Redis SET] Caching attendance status for "${className}" (finalized: ${Boolean(result.finalized)})`);
+                setCachedData(statusCacheKey, result, statusTtl).catch(err => {
+                    console.warn("[Redis] Failed to cache status:", err.message);
+                });
+            }
+        }
+
+        // Invalidate status cache on attendance changes (marks, finalization, session)
+        if (
+            ["MARK_PRESENT", "FINALIZE_DAY", "CREATE_SESSION"].includes(command.type) &&
+            status === "COMPLETED"
+        ) {
+            const className = String(command.payload?.className || "").trim();
+            if (className) {
+                const statusCacheKey = `cache:status:${teacher.teacherId}:${className}`;
+                console.log(`[Redis DEL] Invalidating status cache for "${className}" due to ${command.type}`);
+                delCachedData(statusCacheKey).catch(() => {});
             }
         }
 
@@ -396,11 +427,12 @@ const createAttendanceCommand = async (req, res) => {
         const className = String(payload.className || "").trim();
         const forceRefresh = Boolean(payload.forceRefresh);
         const cacheKey = `cache:students:${teacher.teacherId}:${className}`;
+        const statusCacheKey = `cache:status:${teacher.teacherId}:${className}`;
 
         // Redis cache check for FETCH_STUDENTS
         if (type === "FETCH_STUDENTS" && className) {
             if (forceRefresh) {
-                // Invalidate cache if teacher explicitly requested fresh sync
+                console.log(`[Redis DEL] Force refresh requested for "${className}". Invalidating student cache.`);
                 await delCachedData(cacheKey);
             } else {
                 const cachedRoster = await getCachedData(cacheKey);
@@ -409,7 +441,7 @@ const createAttendanceCommand = async (req, res) => {
                     Array.isArray(cachedRoster.students) &&
                     cachedRoster.students.length > 0
                 ) {
-                    // CACHE HIT! Create completed command directly (instant return <20ms)
+                    console.log(`[Redis HIT] ⚡ Returning ${cachedRoster.students.length} cached students for "${className}"`);
                     const command = await AttendanceCommand.create({
                         teacherId: teacher.teacherId,
                         spreadsheetId: teacher.connectedSpreadsheetId,
@@ -434,6 +466,44 @@ const createAttendanceCommand = async (req, res) => {
                         }
                     });
                 }
+                console.log(`[Redis MISS] ⏳ No cache for "${className}". Forwarding FETCH_STUDENTS to Google Sheets.`);
+            }
+        }
+
+        // Redis cache check for GET_ATTENDANCE_STATUS
+        if (type === "GET_ATTENDANCE_STATUS" && className) {
+            if (forceRefresh) {
+                console.log(`[Redis DEL] Force refresh requested for "${className}". Invalidating status cache.`);
+                await delCachedData(statusCacheKey);
+            } else {
+                const cachedStatus = await getCachedData(statusCacheKey);
+                if (cachedStatus && typeof cachedStatus === "object") {
+                    console.log(`[Redis HIT] ⚡ Returning cached attendance status for "${className}"`);
+                    const command = await AttendanceCommand.create({
+                        teacherId: teacher.teacherId,
+                        spreadsheetId: teacher.connectedSpreadsheetId,
+                        type,
+                        payload,
+                        status: "COMPLETED",
+                        result: {
+                            ...cachedStatus,
+                            cached: true
+                        },
+                        processedAt: new Date(),
+                        expiresAt: new Date(Date.now() + 2 * 60 * 1000)
+                    });
+
+                    return res.status(201).json({
+                        status: "success",
+                        commandId: command._id.toString(),
+                        cached: true,
+                        result: {
+                            ...cachedStatus,
+                            cached: true
+                        }
+                    });
+                }
+                console.log(`[Redis MISS] ⏳ No status cache for "${className}". Forwarding GET_ATTENDANCE_STATUS to Google Sheets.`);
             }
         }
 
@@ -491,6 +561,21 @@ const getAttendanceCommandResult = async (
                 status: "error",
                 message: "Attendance command not found."
             });
+        }
+
+        // Cache to Redis on poll completion (bridges local and deployed Add-on submissions)
+        if (command.status === "COMPLETED" && command.result) {
+            const className = String(command.payload?.className || "").trim();
+            if (className) {
+                if (command.type === "FETCH_STUDENTS" && Array.isArray(command.result.students)) {
+                    const cacheKey = `cache:students:${teacher.teacherId}:${className}`;
+                    setCachedData(cacheKey, command.result).catch(() => {});
+                } else if (command.type === "GET_ATTENDANCE_STATUS") {
+                    const statusCacheKey = `cache:status:${teacher.teacherId}:${className}`;
+                    const statusTtl = command.result.finalized ? 86400 : 600;
+                    setCachedData(statusCacheKey, command.result, statusTtl).catch(() => {});
+                }
+            }
         }
 
         return res.status(200).json({

@@ -171,8 +171,9 @@ function App() {
     if (!className) { setMessage("Please select a class first."); return; }
     try {
       setLoading(true); setMessage("");
+
       const [studentsRes, statusRes] = await Promise.all([
-        fetchStudents(className, forceRefresh), getAttendanceStatus(className),
+        fetchStudents(className, forceRefresh), getAttendanceStatus(className, forceRefresh),
       ]);
 
       const attMap = new Map(
@@ -187,12 +188,11 @@ function App() {
       setFinalized(Boolean(statusRes.finalized));
       setSession(null); setScannerOpen(false); setScanHistory([]);
 
-      const cacheNote = studentsRes.cached ? " ⚡ (instant cache)" : "";
       const msg = statusRes.finalized
-        ? `Today's attendance is finalized. Present: ${statusRes.present}, Absent: ${statusRes.absent}.${cacheNote}`
-        : `${formatted.length} students loaded${cacheNote}. Present: ${statusRes.present}, Absent: ${statusRes.absent}, Pending: ${statusRes.pending}.`;
+        ? `Today's attendance is finalized. Present: ${statusRes.present}, Absent: ${statusRes.absent}.`
+        : `${formatted.length} students loaded. Present: ${statusRes.present}, Absent: ${statusRes.absent}, Pending: ${statusRes.pending}.`;
       setMessage(msg);
-      showToast(`${formatted.length} students loaded for ${className}${studentsRes.cached ? " (cached)" : ""}`, "success");
+      showToast(`${formatted.length} students loaded for ${className}`, "success");
     } catch (e) {
       setMessage(`❌ ${e.message}`);
       showToast(e.message, "error");

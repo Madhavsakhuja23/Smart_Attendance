@@ -34,6 +34,25 @@ const getRedisClient = () => {
 const memoryCache = new Map();
 
 /**
+ * Get configured cache TTL in seconds from environment variables.
+ * Supports:
+ * - REDIS_CACHE_TTL_DAYS (e.g., 7 for 7 days)
+ * - REDIS_CACHE_TTL_HOURS (e.g., 24 for 24 hours, 2 for 2 hours)
+ * Default fallback: 24 hours (86,400 seconds)
+ */
+const getTtlSeconds = () => {
+    if (process.env.REDIS_CACHE_TTL_DAYS) {
+        const days = parseFloat(process.env.REDIS_CACHE_TTL_DAYS);
+        if (!isNaN(days) && days > 0) return Math.round(days * 24 * 3600);
+    }
+    if (process.env.REDIS_CACHE_TTL_HOURS) {
+        const hours = parseFloat(process.env.REDIS_CACHE_TTL_HOURS);
+        if (!isNaN(hours) && hours > 0) return Math.round(hours * 3600);
+    }
+    return 24 * 3600; // default 24 hours (1 day)
+};
+
+/**
  * Retrieve cached JSON data by key.
  * Tries Upstash Redis first; falls back to local in-memory cache.
  */
@@ -65,9 +84,10 @@ const getCachedData = async (key) => {
 };
 
 /**
- * Set cached JSON data by key with a TTL in seconds (default 2 hours).
+ * Set cached JSON data by key with a TTL in seconds.
+ * Defaults to the configured environment variable (or 24 hours).
  */
-const setCachedData = async (key, value, ttlSeconds = 7200) => {
+const setCachedData = async (key, value, ttlSeconds = getTtlSeconds()) => {
     if (!key || value === undefined) return false;
 
     // Keep in-memory cache updated as instant fallback
@@ -113,6 +133,7 @@ const delCachedData = async (key) => {
 
 module.exports = {
     getRedisClient,
+    getTtlSeconds,
     getCachedData,
     setCachedData,
     delCachedData
