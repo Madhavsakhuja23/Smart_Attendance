@@ -5,7 +5,6 @@ import BrandLogo from "./BrandLogo";
 
 export default function Register({ onRegister, onSwitchToLogin }) {
   const [name, setName] = useState("");
-  const [teacherId, setTeacherId] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -42,7 +41,7 @@ export default function Register({ onRegister, onSwitchToLogin }) {
     e.preventDefault();
     setError("");
 
-    if (!name.trim() || !teacherId.trim() || !email.trim() || !password || !confirmPassword) {
+    if (!name.trim() || !email.trim() || !password || !confirmPassword) {
       setError("All fields are required.");
       return;
     }
@@ -66,7 +65,6 @@ export default function Register({ onRegister, onSwitchToLogin }) {
       setLoading(true);
       const res = await registerTeacher(
         name.trim(),
-        teacherId.trim(),
         email.trim(),
         password,
         confirmPassword
@@ -87,7 +85,7 @@ export default function Register({ onRegister, onSwitchToLogin }) {
         <div className="auth-brand-header">
           <BrandLogo className="auth-logo-badge" />
           <h1 className="auth-title">Smart Attendance</h1>
-          <p className="auth-subtitle">Create Your Teacher Account</p>
+          <p className="auth-subtitle">Create Your Account</p>
         </div>
 
         {/* Tab Switcher */}
@@ -113,34 +111,21 @@ export default function Register({ onRegister, onSwitchToLogin }) {
 
         {/* Registration Form */}
         <form onSubmit={handleSubmit} className="auth-form" noValidate>
-          <div className="form-row">
-            <div className="form-group">
-              <label htmlFor="reg-name">FULL NAME</label>
-              <input
-                id="reg-name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Dr. Jane Smith"
-                autoComplete="name"
-                required
-              />
-            </div>
-            <div className="form-group">
-              <label htmlFor="reg-teacherid">TEACHER / STAFF ID</label>
-              <input
-                id="reg-teacherid"
-                type="text"
-                value={teacherId}
-                onChange={(e) => setTeacherId(e.target.value)}
-                placeholder="T-1042"
-                required
-              />
-            </div>
+          <div className="form-group">
+            <label htmlFor="reg-name">FULL NAME</label>
+            <input
+              id="reg-name"
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Dr. Jane Smith"
+              autoComplete="name"
+              required
+            />
           </div>
 
           <div className="form-group">
-            <label htmlFor="reg-email">INSTITUTIONAL EMAIL</label>
+            <label htmlFor="reg-email">EMAIL</label>
             <input
               id="reg-email"
               type="email"

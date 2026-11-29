@@ -134,6 +134,11 @@ const teacherSchema = new mongoose.Schema(
         setupCompleted: {
             type: Boolean,
             default: false
+        },
+
+        mustChangePassword: {
+            type: Boolean,
+            default: false
         }
     },
     {

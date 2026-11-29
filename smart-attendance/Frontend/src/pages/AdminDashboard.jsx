@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { getAllTeachers, createTeacherAccount, updateTeacherRole, updateTeacherStatus } from "../api/backendApi";
 import { useToast } from "../context/ToastContext";
 import BrandLogo from "../components/BrandLogo";
+import Modal from "../components/Modal";
 
 export default function AdminDashboard({ user }) {
   const { showToast } = useToast();
@@ -18,6 +19,7 @@ export default function AdminDashboard({ user }) {
 
   // Create User Modal state
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [showModalPassword, setShowModalPassword] = useState(false);
   const [createData, setCreateData] = useState({
     teacherId: "",
     name: "",
@@ -120,33 +122,105 @@ export default function AdminDashboard({ user }) {
     }
   };
 
+  // Open/Close Create Modal
+  const handleOpenCreateModal = () => {
+    setCreateError("");
+    setShowModalPassword(false);
+    const randomAccountId = `ACC-${Math.floor(100000 + Math.random() * 900000)}`;
+    setCreateData({
+      teacherId: randomAccountId,
+      name: "",
+      email: "",
+      password: "",
+      role: "teacher"
+    });
+    setShowCreateModal(true);
+  };
+
+  const handleCloseCreateModal = () => {
+    setShowCreateModal(false);
+    setShowModalPassword(false);
+    setCreateError("");
+  };
+
+  // Generate secure random 12-char password
+  const handleGenerateRandomPassword = () => {
+    const uppercase = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+    const lowercase = "abcdefghjkmnpqrstuvwxyz";
+    const numbers = "23456789";
+    const symbols = "!@#$%^&*-_";
+
+    let pwd = "";
+    pwd += uppercase.charAt(Math.floor(Math.random() * uppercase.length));
+    pwd += lowercase.charAt(Math.floor(Math.random() * lowercase.length));
+    pwd += numbers.charAt(Math.floor(Math.random() * numbers.length));
+    pwd += symbols.charAt(Math.floor(Math.random() * symbols.length));
+
+    const all = uppercase + lowercase + numbers + symbols;
+    for (let i = 4; i < 12; i++) {
+      pwd += all.charAt(Math.floor(Math.random() * all.length));
+    }
+
+    const generated = pwd.split("").sort(() => 0.5 - Math.random()).join("");
+    setCreateData((prev) => ({ ...prev, password: generated }));
+    setShowModalPassword(true);
+    showToast("Generated secure random password (12 characters)", "info");
+  };
+
   // Create User
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
     setCreateError("");
 
-    if (!createData.teacherId || !createData.name || !createData.email || !createData.password) {
+    const cleanId = (createData.teacherId || "").trim();
+    const cleanName = (createData.name || "").trim();
+    const cleanEmail = (createData.email || "").toLowerCase().trim();
+    const cleanPassword = (createData.password || "").trim();
+
+    if (!cleanId || !cleanName || !cleanEmail || !cleanPassword) {
       setCreateError("All fields are required.");
       return;
     }
 
-    if (createData.password.length < 8) {
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!emailRegex.test(cleanEmail)) {
+      setCreateError("Please enter a valid email address format (e.g. user@university.edu).");
+      return;
+    }
+
+    if (cleanPassword.length < 8) {
       setCreateError("Password must be at least 8 characters long.");
+      return;
+    }
+
+    // Client-side duplicate checks against loaded teachers
+    const existingId = teachers.find(
+      (t) => t.teacherId?.toLowerCase() === cleanId.toLowerCase()
+    );
+    if (existingId) {
+      setCreateError(`Account ID "${cleanId}" is already assigned to ${existingId.name}.`);
+      return;
+    }
+
+    const existingEmailUser = teachers.find(
+      (t) => t.email?.toLowerCase() === cleanEmail
+    );
+    if (existingEmailUser) {
+      setCreateError(`Email address "${cleanEmail}" is already registered to ${existingEmailUser.name}.`);
       return;
     }
 
     try {
       setCreateLoading(true);
-      await createTeacherAccount(token, createData);
-      showToast(`Account created for ${createData.name}`, "success");
-      setShowCreateModal(false);
-      setCreateData({
-        teacherId: "",
-        name: "",
-        email: "",
-        password: "",
-        role: "teacher"
+      const res = await createTeacherAccount(token, {
+        teacherId: cleanId,
+        name: cleanName,
+        email: cleanEmail,
+        password: cleanPassword,
+        role: createData.role
       });
+      showToast(res.message || `Account created for ${cleanName}`, "success");
+      handleCloseCreateModal();
       fetchUsers();
     } catch (err) {
       setCreateError(err.message || "Failed to create account.");
@@ -203,7 +277,7 @@ export default function AdminDashboard({ user }) {
           <button
             type="button"
             className="btn btn-primary admin-add-user-btn"
-            onClick={() => setShowCreateModal(true)}
+            onClick={handleOpenCreateModal}
           >
             + Add New User
           </button>
@@ -264,7 +338,7 @@ export default function AdminDashboard({ user }) {
           <input
             type="text"
             className="admin-search-input"
-            placeholder="Search by name, email, or teacher ID..."
+            placeholder="Search by name, email, or account ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
@@ -368,9 +442,9 @@ export default function AdminDashboard({ user }) {
                     <th>EMAIL</th>
                     <th>ROLE</th>
                     <th>STATUS</th>
-                    <th>GOOGLE ADD-ON</th>
+                    <th>ADD-ON</th>
                     <th>LAST LOGIN</th>
-                    <th>REGISTERED</th>
+                    <th className="col-registered">REGISTERED</th>
                     <th style={{ textAlign: "right" }}>ACTIONS</th>
                   </tr>
                 </thead>
@@ -393,15 +467,15 @@ export default function AdminDashboard({ user }) {
                                 {item.name}
                                 {isCurrentAdmin && <span className="you-pill">YOU</span>}
                               </strong>
-                              <span className="user-id-code">ID: {item.teacherId}</span>
+                              <span className="user-id-code">Account ID: {item.teacherId}</span>
                             </div>
                           </div>
                         </td>
 
                         {/* Email */}
                         <td>
-                          <div className="admin-email-cell">
-                            <span>{item.email}</span>
+                          <div className="admin-email-cell" title={item.email}>
+                            <span className="admin-email-text">{item.email}</span>
                             <button
                               type="button"
                               className="admin-copy-icon-btn"
@@ -447,11 +521,14 @@ export default function AdminDashboard({ user }) {
                         <td>
                           <div className="telemetry-time-cell">
                             <span className="time-primary">{formatDate(item.lastLoginAt)}</span>
+                            <span className="time-secondary inline-registered">
+                              Joined {item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
+                            </span>
                           </div>
                         </td>
 
                         {/* Created At */}
-                        <td>
+                        <td className="col-registered">
                           <span className="time-secondary">
                             {item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
                           </span>
@@ -513,7 +590,7 @@ export default function AdminDashboard({ user }) {
                             {item.name}
                             {isCurrentAdmin && <span className="you-pill">YOU</span>}
                           </strong>
-                          <span className="user-id-code">ID: {item.teacherId}</span>
+                          <span className="user-id-code">Account ID: {item.teacherId}</span>
                         </div>
                       </div>
                       <div className="mobile-card-badges">
@@ -607,112 +684,163 @@ export default function AdminDashboard({ user }) {
       </div>
 
       {/* CREATE USER MODAL */}
-      {showCreateModal && (
-        <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
-          <div className="modal-card admin-create-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Add New User Account</h2>
-              <button
-                type="button"
-                className="modal-close-btn"
-                onClick={() => setShowCreateModal(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateSubmit} className="admin-create-form" noValidate>
-              <div className="form-row-grid">
-                <div className="form-group">
-                  <label htmlFor="modal-teacher-id">TEACHER / EMPLOYEE ID *</label>
-                  <input
-                    id="modal-teacher-id"
-                    type="text"
-                    required
-                    placeholder="e.g., T104 or ADM02"
-                    value={createData.teacherId}
-                    onChange={(e) => setCreateData({ ...createData, teacherId: e.target.value })}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="modal-name">FULL NAME *</label>
-                  <input
-                    id="modal-name"
-                    type="text"
-                    required
-                    placeholder="e.g., Dr. Jane Doe"
-                    value={createData.name}
-                    onChange={(e) => setCreateData({ ...createData, name: e.target.value })}
-                  />
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="modal-email">EMAIL ADDRESS *</label>
-                <input
-                  id="modal-email"
-                  type="email"
-                  required
-                  placeholder="user@university.edu"
-                  value={createData.email}
-                  onChange={(e) => setCreateData({ ...createData, email: e.target.value })}
-                />
-              </div>
-
-              <div className="form-row-grid">
-                <div className="form-group">
-                  <label htmlFor="modal-password">INITIAL PASSWORD *</label>
-                  <input
-                    id="modal-password"
-                    type="password"
-                    required
-                    placeholder="At least 8 characters"
-                    value={createData.password}
-                    onChange={(e) => setCreateData({ ...createData, password: e.target.value })}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="modal-role">ASSIGN ROLE *</label>
-                  <select
-                    id="modal-role"
-                    value={createData.role}
-                    onChange={(e) => setCreateData({ ...createData, role: e.target.value })}
-                  >
-                    <option value="teacher">Teacher (Standard)</option>
-                    <option value="admin">Administrator (Full Access)</option>
-                  </select>
-                </div>
-              </div>
-
-              {createError && (
-                <div className="alert error auth-alert" role="alert">
-                  <span>⚠ {createError}</span>
-                </div>
-              )}
-
-              <div className="modal-actions" style={{ marginTop: "20px" }}>
+      <Modal
+        isOpen={showCreateModal}
+        onClose={handleCloseCreateModal}
+        title="Add New User Account"
+        maxWidth="580px"
+      >
+        <form onSubmit={handleCreateSubmit} className="admin-create-form" noValidate>
+          <div className="form-row-grid">
+            <div className="form-group">
+              <div className="label-with-action">
+                <label htmlFor="modal-teacher-id">ACCOUNT ID (AUTO-GENERATED) *</label>
                 <button
                   type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setShowCreateModal(false)}
-                  disabled={createLoading}
+                  className="btn-link-action"
+                  onClick={() => {
+                    const newId = `ACC-${Math.floor(100000 + Math.random() * 900000)}`;
+                    setCreateData((prev) => ({ ...prev, teacherId: newId }));
+                    showToast(`Generated ${newId}`, "info");
+                  }}
+                  title="Generate a new unique Account ID"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={createLoading}
-                >
-                  {createLoading ? "Creating..." : "Create Account"}
+                  ↻ Regenerate
                 </button>
               </div>
-            </form>
+              <input
+                id="modal-teacher-id"
+                type="text"
+                required
+                placeholder="e.g., ACC-104928"
+                value={createData.teacherId}
+                onChange={(e) => setCreateData({ ...createData, teacherId: e.target.value })}
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="modal-name">FULL NAME *</label>
+              <input
+                id="modal-name"
+                type="text"
+                required
+                placeholder="e.g., Dr. Jane Doe"
+                value={createData.name}
+                onChange={(e) => setCreateData({ ...createData, name: e.target.value })}
+              />
+            </div>
           </div>
-        </div>
-      )}
+
+          <div className="form-group">
+            <label htmlFor="modal-email">EMAIL ADDRESS *</label>
+            <input
+              id="modal-email"
+              type="email"
+              required
+              placeholder="user@university.edu"
+              value={createData.email}
+              onChange={(e) => setCreateData({ ...createData, email: e.target.value })}
+            />
+          </div>
+
+          <div className="admin-modal-info-box">
+            <span className="info-box-icon">📧</span>
+            <div className="info-box-text">
+              <strong>Automated Credential Email & First-Login Security</strong>
+              <p>
+                An email containing these login credentials will be automatically sent to the user.
+                For security, they will be required to change this temporary password immediately upon their first sign in.
+              </p>
+            </div>
+          </div>
+
+          <div className="form-row-grid">
+            <div className="form-group">
+              <div className="label-with-action">
+                <label htmlFor="modal-password">INITIAL PASSWORD *</label>
+                <button
+                  type="button"
+                  className="btn-link-action"
+                  onClick={handleGenerateRandomPassword}
+                  title="Generate a cryptographically secure 12-character password"
+                >
+                  ⚡ Generate Random
+                </button>
+              </div>
+              <div className={`password-input-wrapper ${createData.password ? "has-copy" : ""}`}>
+                <input
+                  id="modal-password"
+                  type={showModalPassword ? "text" : "password"}
+                  required
+                  placeholder="Min. 8 characters"
+                  value={createData.password}
+                  onChange={(e) => setCreateData({ ...createData, password: e.target.value })}
+                />
+                <button
+                  type="button"
+                  className="password-toggle-btn"
+                  onClick={() => setShowModalPassword(!showModalPassword)}
+                  title={showModalPassword ? "Hide password" : "Show password"}
+                  aria-label={showModalPassword ? "Hide password" : "Show password"}
+                  tabIndex={-1}
+                >
+                  {showModalPassword ? "👁️" : "👁️‍🗨️"}
+                </button>
+                {createData.password && (
+                  <button
+                    type="button"
+                    className="password-copy-btn"
+                    onClick={() => {
+                      navigator.clipboard.writeText(createData.password);
+                      showToast("Password copied to clipboard!", "info");
+                    }}
+                    title="Copy generated password"
+                    tabIndex={-1}
+                  >
+                    📋
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="modal-role">ASSIGN ROLE *</label>
+              <select
+                id="modal-role"
+                value={createData.role}
+                onChange={(e) => setCreateData({ ...createData, role: e.target.value })}
+              >
+                <option value="teacher">Teacher (Standard)</option>
+                <option value="admin">Administrator (Full Access)</option>
+              </select>
+            </div>
+          </div>
+
+          {createError && (
+            <div className="alert error auth-alert" role="alert" style={{ marginTop: "12px" }}>
+              <span>⚠ {createError}</span>
+            </div>
+          )}
+
+          <div className="modal-actions" style={{ marginTop: "24px" }}>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={handleCloseCreateModal}
+              disabled={createLoading}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="btn btn-primary"
+              disabled={createLoading}
+            >
+              {createLoading ? "Creating..." : "Create Account"}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

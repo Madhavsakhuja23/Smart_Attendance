@@ -27,7 +27,7 @@ export default function Privacy() {
                     <p>We collect and process only the information strictly necessary to operate our attendance management system:</p>
                     <ul>
                         <li>
-                            <strong>Teacher Account Information:</strong> Name, educational work email address, teacher ID, and securely 
+                            <strong>Teacher Account Information:</strong> Name, educational work email address, account ID, and securely 
                             hashed passwords (hashed using bcrypt) provided when you register an account on our web application.
                         </li>
                         <li>

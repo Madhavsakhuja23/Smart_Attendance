@@ -131,7 +131,7 @@ export default function Settings({ user, onDisconnectAddon }) {
             <p className="setting-value">{user?.name || "N/A"}</p>
           </div>
           <div className="setting-item">
-            <span className="setting-label">TEACHER ID</span>
+            <span className="setting-label">ACCOUNT ID</span>
             <p className="setting-value monospace-tag">{user?.teacherId || "N/A"}</p>
           </div>
           <div className="setting-item">

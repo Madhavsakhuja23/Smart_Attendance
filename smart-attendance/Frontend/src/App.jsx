@@ -24,6 +24,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 
 import ForgotPassword from "./components/ForgotPassword";
 import ResetPassword from "./components/ResetPassword";
+import ForceChangePasswordModal from "./components/ForceChangePasswordModal";
 
 import { getTeacherClasses, getTeacherProfile } from "./api/backendApi";
 import { fetchStudents, createSession, markPresent, finalizeDay, getAttendanceStatus } from "./services/api";
@@ -322,7 +323,7 @@ function App() {
           </div>
           <div className="teacher-details">
             <div><span>NAME</span><strong>{teacher.name}</strong></div>
-            <div><span>TEACHER ID</span><strong className="monospace-tag">{teacher.teacherId}</strong></div>
+            <div><span>ACCOUNT ID</span><strong className="monospace-tag">{teacher.teacherId}</strong></div>
             <div><span>EMAIL</span><strong>{teacher.email}</strong></div>
             <div><span>LOGGED IN</span><strong>{teacher.lastLoginAt ? new Date(teacher.lastLoginAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }) : "Just now"}</strong></div>
           </div>
@@ -865,6 +866,17 @@ function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </div>
+
+      {/* Force Change Password Modal (First Login Security Gate) */}
+      {teacher && teacher.mustChangePassword && (
+        <ForceChangePasswordModal
+          user={teacher}
+          onSuccess={() => {
+            setTeacher((prev) => (prev ? { ...prev, mustChangePassword: false } : null));
+          }}
+          onLogout={handleLogout}
+        />
+      )}
 
       {/* Site Footer */}
       <Footer />

@@ -82,12 +82,18 @@ export const loginTeacher = async (email, password) => {
     });
 };
 
-export const registerTeacher = async (name, teacherId, email, password, confirmPassword) => {
+export const registerTeacher = async (...args) => {
+    let name, teacherId, email, password, confirmPassword;
+    if (args.length === 4) {
+        [name, email, password, confirmPassword] = args;
+    } else {
+        [name, teacherId, email, password, confirmPassword] = args;
+    }
     return request("/api/auth/register", {
         method: "POST",
         body: JSON.stringify({
             name,
-            teacherId,
+            ...(teacherId ? { teacherId } : {}),
             email,
             password,
             confirmPassword

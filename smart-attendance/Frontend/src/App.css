@@ -258,6 +258,7 @@ h5 { font-size: 0.92rem; }
 }
 
 .form-group input,
+.form-group select,
 .search-input,
 .select-wrapper select {
   width: 100%;
@@ -271,6 +272,11 @@ h5 { font-size: 0.92rem; }
   font-weight: 500;
   outline: none;
   transition: all var(--transition-fast);
+}
+
+.form-group select option {
+  background: var(--bg-card);
+  color: var(--text-primary);
 }
 
 .form-group input::placeholder,
@@ -317,6 +323,11 @@ h5 { font-size: 0.92rem; }
 
 .password-input-wrapper input {
   padding-right: 44px;
+}
+
+.password-input-wrapper.has-copy input,
+.password-input-wrapper:has(.password-copy-btn) input {
+  padding-right: 76px;
 }
 
 .password-toggle-btn {
@@ -1878,7 +1889,8 @@ tbody tr:hover td {
 /* ==========================================================================
    9. REUSABLE MODAL & CONFIRM MODAL
    ========================================================================== */
-.modal-backdrop {
+.modal-backdrop,
+.modal-overlay {
   position: fixed;
   inset: 0;
   z-index: 1000;
@@ -1892,8 +1904,12 @@ tbody tr:hover td {
   animation: fadeIn 0.2s ease-out;
 }
 
-.modal-container {
+.modal-container,
+.modal-card {
   width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
   background: var(--bg-card);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -1945,6 +1961,15 @@ tbody tr:hover td {
 
 .modal-body {
   padding: 22px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
 }
 
 /* Confirm Modal Content */
@@ -1996,6 +2021,180 @@ tbody tr:hover td {
   justify-content: flex-end;
   gap: 12px;
   margin-top: 6px;
+}
+
+/* ==========================================================================
+   PASSWORD MODAL & CREDENTIAL MANAGEMENT STYLES
+   ========================================================================== */
+
+/* Info box inside modals */
+.admin-modal-info-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: rgba(13, 148, 136, 0.1);
+  border: 1px solid rgba(13, 148, 136, 0.28);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  margin-bottom: 8px;
+}
+
+.info-box-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.info-box-text strong {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--primary-hover);
+  margin-bottom: 2px;
+}
+
+.info-box-text p {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* Label with right action button (e.g. Generate Random Password) */
+.label-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.btn-link-action {
+  background: transparent;
+  border: none;
+  color: var(--primary-hover);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  padding: 0 4px;
+  transition: all var(--transition-fast);
+}
+
+.btn-link-action:hover {
+  color: #5eead4;
+  text-decoration: underline;
+}
+
+/* Password Copy Button inside password wrapper */
+.password-copy-btn {
+  position: absolute;
+  right: 38px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--transition-fast);
+}
+
+.password-copy-btn:hover {
+  color: var(--text-primary);
+}
+
+/* Force Change Password Modal */
+.force-password-backdrop {
+  z-index: 10000;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  background: rgba(9, 13, 22, 0.88);
+}
+
+.force-password-modal {
+  border-color: rgba(13, 148, 136, 0.4);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8), 0 0 30px rgba(13, 148, 136, 0.15);
+}
+
+.force-password-header-text {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.force-password-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.force-password-subtitle {
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.force-password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Password Requirements Checklist */
+.password-requirements-checklist {
+  background: rgba(15, 23, 42, 0.6);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.requirements-title {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+}
+
+.requirements-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.requirements-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  transition: color var(--transition-fast);
+}
+
+.req-met {
+  color: var(--green-text);
+}
+
+.req-met .req-icon {
+  color: var(--green);
+  font-weight: 800;
+}
+
+.req-unmet {
+  color: var(--text-dim);
+}
+
+.req-unmet .req-icon {
+  color: var(--text-dim);
 }
 
 /* ==========================================================================
@@ -3338,10 +3537,12 @@ tbody tr:hover td {
 .admin-portal-container {
   max-width: 1360px;
   margin: 0 auto;
-  padding: 32px 24px 60px;
+  padding: 24px 20px 60px;
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 24px;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* Header Bar */
@@ -3622,22 +3823,22 @@ tbody tr:hover td {
   width: 100%;
   border-collapse: collapse;
   text-align: left;
-  font-size: 0.88rem;
+  font-size: 0.85rem;
 }
 
 .admin-users-table th {
   background: rgba(15, 23, 42, 0.95);
   color: var(--text-dim);
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  padding: 16px 20px;
+  padding: 13px 12px;
   border-bottom: 1px solid var(--border-subtle);
   white-space: nowrap;
 }
 
 .admin-users-table td {
-  padding: 16px 20px;
+  padding: 12px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.04);
   vertical-align: middle;
 }
@@ -3654,12 +3855,12 @@ tbody tr:hover td {
 .admin-user-cell {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .user-avatar-badge {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--bg-card-hover);
   color: var(--primary-hover);
@@ -3667,7 +3868,7 @@ tbody tr:hover td {
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   flex-shrink: 0;
   border: 1px solid var(--border-default);
 }
@@ -3682,39 +3883,50 @@ tbody tr:hover td {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-width: 0;
 }
 
 .user-display-name {
   color: var(--text-primary);
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: 0.88rem;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .you-pill {
-  font-size: 0.62rem;
+  font-size: 0.6rem;
   background: var(--primary-light);
   color: var(--primary-hover);
   border: 1px solid var(--primary-border);
-  padding: 1px 6px;
+  padding: 1px 5px;
   border-radius: var(--radius-sm);
   font-weight: 700;
 }
 
 .user-id-code {
   font-family: var(--font-mono);
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   color: var(--text-dim);
+  white-space: nowrap;
 }
 
 /* Email Cell */
 .admin-email-cell {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   color: var(--text-secondary);
+  max-width: 210px;
+}
+
+.admin-email-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.82rem;
 }
 
 .admin-copy-icon-btn {
@@ -3819,17 +4031,26 @@ tbody tr:hover td {
 .telemetry-time-cell {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
 .time-primary {
   color: var(--text-primary);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .time-secondary {
   color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+
+.inline-registered {
+  display: none;
+  font-size: 0.72rem;
+  color: var(--text-dim);
 }
 
 /* Action buttons */
@@ -3837,17 +4058,19 @@ tbody tr:hover td {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .btn-action-small {
-  padding: 5px 12px;
+  padding: 5px 9px;
   border-radius: var(--radius-sm);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 600;
   cursor: pointer;
   transition: all var(--transition-fast);
   border: 1px solid transparent;
+  white-space: nowrap;
 }
 
 .btn-promote {
@@ -4027,6 +4250,12 @@ tbody tr:hover td {
   gap: 10px;
 }
 
+.mobile-card-row .admin-email-cell {
+  min-width: 0;
+  flex: 1;
+  justify-content: flex-end;
+}
+
 .mobile-row-label {
   font-size: 0.66rem;
   font-weight: 700;
@@ -4040,7 +4269,24 @@ tbody tr:hover td {
   font-size: 0.84rem;
   color: var(--text-secondary);
   word-break: break-all;
+  overflow-wrap: anywhere;
   text-align: right;
+  min-width: 0;
+}
+
+@media (max-width: 420px) {
+  .mobile-card-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .mobile-card-row .admin-email-cell {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .mobile-card-row .mobile-email-text {
+    text-align: left;
+  }
 }
 
 .mobile-card-actions {
@@ -4091,6 +4337,26 @@ tbody tr:hover td {
 
 .table-responsive::-webkit-scrollbar-thumb:hover {
   background: var(--primary-hover);
+}
+
+/* Medium Laptops & Desktops (<= 1240px): Prevent horizontal table scroll */
+@media (max-width: 1240px) {
+  .col-registered {
+    display: none !important;
+  }
+  .inline-registered {
+    display: block !important;
+  }
+  .admin-users-table th,
+  .admin-users-table td {
+    padding: 12px 8px;
+  }
+  .admin-email-cell {
+    max-width: 170px;
+  }
+  .admin-portal-container {
+    padding: 20px 14px 50px;
+  }
 }
 
 /* Tablet & Medium Screens (<= 1024px) */
