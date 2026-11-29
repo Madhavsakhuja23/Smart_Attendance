@@ -6,18 +6,22 @@ import PasswordInput from "./PasswordInput";
 import PasswordStrengthChecklist from "./PasswordStrengthChecklist";
 import { isPasswordStrong } from "../utils/passwordValidation";
 import { useToast } from "../context/useToast";
+import { useTheme } from "../context/useTheme";
 import {
   AlertTriangleIcon,
   CheckIcon,
   CopyIcon,
   LockIcon,
+  MoonIcon,
   SlidersIcon,
   SpreadsheetIcon,
+  SunIcon,
   UserIcon
 } from "./Icons";
 
 export default function Settings({ user, onDisconnectAddon }) {
   const { showToast } = useToast();
+  const { theme, setTheme } = useTheme();
 
   // Connection state
   const [connection, setConnection] = useState(null);
@@ -192,6 +196,61 @@ export default function Settings({ user, onDisconnectAddon }) {
             <span className="setting-label">Account Role</span>
             <p className="setting-value role-badge">{user?.role || "Teacher"}</p>
           </div>
+        </div>
+      </section>
+
+      {/* Interface Appearance */}
+      <section className="settings-card">
+        <div className="settings-card-header">
+          <div className="card-icon-badge">
+            {theme === "dark" ? <MoonIcon size={18} /> : <SunIcon size={18} />}
+          </div>
+          <div>
+            <h3>Interface Appearance</h3>
+            <p>Choose your preferred portal theme between Ivory Light Mode and Midnight Dark Mode</p>
+          </div>
+        </div>
+
+        <div className="appearance-options" role="radiogroup" aria-label="Portal theme">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === "light"}
+            className={`appearance-option-card ${theme === "light" ? "selected" : ""}`}
+            onClick={() => setTheme("light")}
+          >
+            <div className="appearance-swatch appearance-swatch-light" aria-hidden="true">
+              <span className="swatch-bar" />
+              <span className="swatch-body" />
+            </div>
+            <div className="appearance-option-meta">
+              <strong>
+                <SunIcon size={14} />
+                <span>Light Mode</span>
+              </strong>
+              <span>Warm Ivory & Midnight Navy</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={theme === "dark"}
+            className={`appearance-option-card ${theme === "dark" ? "selected" : ""}`}
+            onClick={() => setTheme("dark")}
+          >
+            <div className="appearance-swatch appearance-swatch-dark" aria-hidden="true">
+              <span className="swatch-bar" />
+              <span className="swatch-body" />
+            </div>
+            <div className="appearance-option-meta">
+              <strong>
+                <MoonIcon size={14} />
+                <span>Dark Mode</span>
+              </strong>
+              <span>Midnight Obsidian & Champagne Gold</span>
+            </div>
+          </button>
         </div>
       </section>
 

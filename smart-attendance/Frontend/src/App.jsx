@@ -6,6 +6,7 @@ import Footer from "./components/Footer";
 import ConfirmModal from "./components/ConfirmModal";
 import BrandLogo from "./components/BrandLogo";
 import { useToast } from "./context/useToast";
+import { useTheme } from "./context/useTheme";
 import {
   AlertTriangleIcon,
   BuildingIcon,
@@ -16,10 +17,12 @@ import {
   ClockIcon,
   LockIcon,
   MenuIcon,
+  MoonIcon,
   RefreshIcon,
   SearchIcon,
   SendIcon,
   ShieldIcon,
+  SunIcon,
   UserIcon,
   UsersIcon,
   XIcon
@@ -68,6 +71,7 @@ function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const { showToast } = useToast();
+  const { theme, toggleTheme } = useTheme();
 
   const [teacher, setTeacher] = useState(null);
   const [classes, setClasses] = useState([]);
@@ -958,16 +962,6 @@ function App() {
             </div>
           </div>
 
-          <button
-            type="button"
-            className="mobile-menu-toggle"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label="Toggle navigation menu"
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? <XIcon size={20} /> : <MenuIcon size={20} />}
-          </button>
-
           <div className={`header-right ${mobileMenuOpen ? "mobile-open" : ""}`}>
             {teacher ? (
               <>
@@ -1062,6 +1056,27 @@ function App() {
                 )}
               </div>
             )}
+          </div>
+
+          <div className="header-end-controls">
+            <button
+              type="button"
+              className="theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {theme === "dark" ? <SunIcon size={17} /> : <MoonIcon size={17} />}
+            </button>
+            <button
+              type="button"
+              className="mobile-menu-toggle"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <XIcon size={20} /> : <MenuIcon size={20} />}
+            </button>
           </div>
         </div>
       </header>
