@@ -3953,6 +3953,124 @@ tbody tr:hover td {
 
 
 /* ==========================================================================
+   ADMIN PORTAL MOBILE CARDS & DUAL-VIEW STYLES
+   ========================================================================== */
+
+/* Dual view defaults: Desktop table shown, Mobile cards hidden */
+.admin-desktop-table-view {
+  display: block;
+}
+
+.admin-mobile-cards-view {
+  display: none;
+}
+
+/* Mobile card component styles */
+.admin-mobile-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.admin-mobile-card:hover {
+  border-color: var(--border-default);
+}
+
+.admin-mobile-card.row-inactive {
+  opacity: 0.65;
+  background: rgba(30, 41, 59, 0.5);
+}
+
+.mobile-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mobile-card-user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.mobile-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.mobile-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.mobile-card-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.mobile-row-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.mobile-email-text {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  word-break: break-all;
+  text-align: right;
+}
+
+.mobile-card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.mobile-action-btn {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  border: 1px solid transparent;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.mobile-action-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
    ADMIN PORTAL RESPONSIVE BREAKPOINTS
    ========================================================================== */
 
@@ -3989,14 +4107,18 @@ tbody tr:hover td {
 /* Tablets Portrait & Large Mobile (<= 768px) */
 @media (max-width: 768px) {
   .admin-portal-container {
-    padding: 20px 14px 48px;
-    gap: 20px;
+    padding: 16px 12px 48px;
+    gap: 16px;
+    width: 100%;
+    max-width: 100vw;
+    box-sizing: border-box;
+    overflow-x: hidden;
   }
 
   .admin-header-bar {
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
+    gap: 14px;
   }
 
   .admin-title-group {
@@ -4004,11 +4126,11 @@ tbody tr:hover td {
   }
 
   .admin-main-title {
-    font-size: 1.45rem;
+    font-size: 1.4rem;
   }
 
   .admin-subtitle {
-    font-size: 0.88rem;
+    font-size: 0.85rem;
   }
 
   .admin-header-actions {
@@ -4024,48 +4146,51 @@ tbody tr:hover td {
     text-align: center;
     justify-content: center;
     font-size: 0.82rem;
-    padding: 9px 14px;
+    padding: 9px 12px;
+    height: 38px;
   }
 
   .admin-add-user-btn {
     flex: 2 1 100%;
+    height: 40px;
   }
 
   /* Stats Grid */
   .admin-stats-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 12px;
+    gap: 10px;
   }
 
   .admin-stat-card {
-    padding: 16px 14px;
-    gap: 12px;
+    padding: 14px 12px;
+    gap: 10px;
+    min-width: 0;
   }
 
   .stat-card-icon {
-    width: 42px;
-    height: 42px;
-    font-size: 1.25rem;
+    width: 38px;
+    height: 38px;
+    font-size: 1.2rem;
   }
 
   .stat-card-value {
-    font-size: 1.4rem;
+    font-size: 1.35rem;
   }
 
   .stat-card-label {
-    font-size: 0.62rem;
+    font-size: 0.6rem;
   }
 
   .stat-card-sub {
-    font-size: 0.7rem;
+    font-size: 0.68rem;
   }
 
   /* Controls Bar */
   .admin-controls-card {
     flex-direction: column;
     align-items: stretch;
-    padding: 14px;
-    gap: 12px;
+    padding: 12px;
+    gap: 10px;
   }
 
   .admin-search-wrapper {
@@ -4073,11 +4198,16 @@ tbody tr:hover td {
     min-width: 0;
   }
 
+  .admin-search-input {
+    height: 40px;
+    font-size: 0.84rem;
+  }
+
   .admin-filters-group {
     width: 100%;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 8px;
   }
 
   .admin-filter-item {
@@ -4088,12 +4218,13 @@ tbody tr:hover td {
   }
 
   .admin-filter-item label {
-    font-size: 0.64rem;
+    font-size: 0.62rem;
   }
 
   .admin-filter-item select {
     width: 100%;
     height: 38px;
+    font-size: 0.8rem;
   }
 
   .admin-reset-filters-btn {
@@ -4103,46 +4234,29 @@ tbody tr:hover td {
     margin-top: 2px;
   }
 
-  /* Table Horizontal Scrolling */
-  .table-responsive {
-    -webkit-overflow-scrolling: touch;
+  /* Dual View: Hide desktop table, show mobile cards */
+  .admin-desktop-table-view {
+    display: none !important;
   }
 
-  .admin-users-table {
-    min-width: 820px;
-  }
-
-  .admin-users-table th,
-  .admin-users-table td {
-    padding: 12px 14px;
-  }
-
-  .user-avatar-badge {
-    width: 34px;
-    height: 34px;
-    font-size: 0.85rem;
-  }
-
-  .user-display-name {
-    font-size: 0.86rem;
-  }
-
-  .btn-action-small {
-    padding: 4px 10px;
-    font-size: 0.72rem;
+  .admin-mobile-cards-view {
+    display: flex !important;
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 10px;
   }
 }
 
 /* Small Mobile Screens (<= 480px) */
 @media (max-width: 480px) {
   .admin-portal-container {
-    padding: 16px 10px 40px;
-    gap: 16px;
+    padding: 14px 8px 40px;
+    gap: 14px;
   }
 
   .admin-badge-indicator {
-    font-size: 0.66rem;
-    padding: 3px 10px;
+    font-size: 0.64rem;
+    padding: 3px 8px;
   }
 
   .admin-main-title {
@@ -4150,7 +4264,7 @@ tbody tr:hover td {
   }
 
   .admin-subtitle {
-    font-size: 0.82rem;
+    font-size: 0.8rem;
   }
 
   .admin-header-actions {
@@ -4164,14 +4278,33 @@ tbody tr:hover td {
     flex: 1 1 100%;
   }
 
-  /* Stats grid stacks single-column on tiny screens */
+  /* Stats grid on tiny screens */
   .admin-stats-grid {
-    grid-template-columns: 1fr;
-    gap: 10px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
   }
 
   .admin-stat-card {
-    padding: 14px 12px;
+    padding: 10px 8px;
+    gap: 8px;
+  }
+
+  .stat-card-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+  }
+
+  .stat-card-value {
+    font-size: 1.15rem;
+  }
+
+  .stat-card-label {
+    font-size: 0.55rem;
+  }
+
+  .stat-card-sub {
+    font-size: 0.62rem;
   }
 
   .admin-filters-group {
@@ -4182,12 +4315,33 @@ tbody tr:hover td {
     grid-column: span 1;
   }
 
+  /* Mobile cards on tiny screens */
+  .admin-mobile-cards-view {
+    padding: 8px 4px;
+    gap: 10px;
+  }
+
+  .admin-mobile-card {
+    padding: 12px 10px;
+    gap: 10px;
+  }
+
+  .mobile-card-actions {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .mobile-action-btn {
+    height: 38px;
+    width: 100%;
+  }
+
   /* Create Modal Mobile Friendly */
   .admin-create-modal {
     width: 95% !important;
     max-height: 90vh;
     overflow-y: auto;
-    padding: 20px 16px;
+    padding: 18px 14px;
   }
 
   .modal-actions {

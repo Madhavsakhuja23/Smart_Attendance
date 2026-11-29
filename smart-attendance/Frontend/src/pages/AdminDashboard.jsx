@@ -358,48 +358,182 @@ export default function AdminDashboard({ user }) {
             </button>
           </div>
         ) : (
-          <div className="table-responsive">
-            <table className="admin-users-table">
-              <thead>
-                <tr>
-                  <th>USER</th>
-                  <th>EMAIL</th>
-                  <th>ROLE</th>
-                  <th>STATUS</th>
-                  <th>GOOGLE ADD-ON</th>
-                  <th>LAST LOGIN</th>
-                  <th>REGISTERED</th>
-                  <th style={{ textAlign: "right" }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((item) => {
-                  const isCurrentAdmin = item.teacherId === user?.teacherId;
-                  const isTogglingRole = actionInProgress === `role-${item.teacherId}`;
-                  const isTogglingStatus = actionInProgress === `status-${item.teacherId}`;
+          <>
+            {/* Desktop Table View (>= 769px) */}
+            <div className="table-responsive admin-desktop-table-view">
+              <table className="admin-users-table">
+                <thead>
+                  <tr>
+                    <th>USER</th>
+                    <th>EMAIL</th>
+                    <th>ROLE</th>
+                    <th>STATUS</th>
+                    <th>GOOGLE ADD-ON</th>
+                    <th>LAST LOGIN</th>
+                    <th>REGISTERED</th>
+                    <th style={{ textAlign: "right" }}>ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUsers.map((item) => {
+                    const isCurrentAdmin = item.teacherId === user?.teacherId;
+                    const isTogglingRole = actionInProgress === `role-${item.teacherId}`;
+                    const isTogglingStatus = actionInProgress === `status-${item.teacherId}`;
 
-                  return (
-                    <tr key={item._id || item.teacherId} className={item.status === "inactive" ? "row-inactive" : ""}>
-                      {/* Name & ID */}
-                      <td>
-                        <div className="admin-user-cell">
-                          <div className={`user-avatar-badge ${item.role === "admin" ? "avatar-admin" : ""}`}>
-                            {item.name?.charAt(0)?.toUpperCase() || "U"}
+                    return (
+                      <tr key={item._id || item.teacherId} className={item.status === "inactive" ? "row-inactive" : ""}>
+                        {/* Name & ID */}
+                        <td>
+                          <div className="admin-user-cell">
+                            <div className={`user-avatar-badge ${item.role === "admin" ? "avatar-admin" : ""}`}>
+                              {item.name?.charAt(0)?.toUpperCase() || "U"}
+                            </div>
+                            <div className="user-text-info">
+                              <strong className="user-display-name">
+                                {item.name}
+                                {isCurrentAdmin && <span className="you-pill">YOU</span>}
+                              </strong>
+                              <span className="user-id-code">ID: {item.teacherId}</span>
+                            </div>
                           </div>
-                          <div className="user-text-info">
-                            <strong className="user-display-name">
-                              {item.name}
-                              {isCurrentAdmin && <span className="you-pill">YOU</span>}
-                            </strong>
-                            <span className="user-id-code">ID: {item.teacherId}</span>
+                        </td>
+
+                        {/* Email */}
+                        <td>
+                          <div className="admin-email-cell">
+                            <span>{item.email}</span>
+                            <button
+                              type="button"
+                              className="admin-copy-icon-btn"
+                              title="Copy email address"
+                              onClick={() => {
+                                navigator.clipboard.writeText(item.email);
+                                showToast(`Copied ${item.email}`, "info");
+                              }}
+                            >
+                              📋
+                            </button>
                           </div>
+                        </td>
+
+                        {/* Role */}
+                        <td>
+                          <span className={`admin-role-badge ${item.role === "admin" ? "badge-admin" : "badge-teacher"}`}>
+                            {item.role === "admin" ? "🛡️ ADMIN" : "TEACHER"}
+                          </span>
+                        </td>
+
+                        {/* Status */}
+                        <td>
+                          <span className={`admin-status-pill ${item.status === "active" ? "status-active" : "status-inactive"}`}>
+                            <span className="status-dot" />
+                            {item.status === "active" ? "Active" : "Inactive"}
+                          </span>
+                        </td>
+
+                        {/* Google Sheets Addon */}
+                        <td>
+                          {item.googleConnected ? (
+                            <div className="google-connected-tag" title={item.connectedSpreadsheetName || "Connected"}>
+                              <span className="google-dot-green">✓</span>
+                              <span>{item.connectedSpreadsheetName || "Connected"}</span>
+                            </div>
+                          ) : (
+                            <span className="google-disconnected-tag">Not Connected</span>
+                          )}
+                        </td>
+
+                        {/* Last Login Telemetry */}
+                        <td>
+                          <div className="telemetry-time-cell">
+                            <span className="time-primary">{formatDate(item.lastLoginAt)}</span>
+                          </div>
+                        </td>
+
+                        {/* Created At */}
+                        <td>
+                          <span className="time-secondary">
+                            {item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
+                          </span>
+                        </td>
+
+                        {/* Actions */}
+                        <td style={{ textAlign: "right" }}>
+                          <div className="admin-action-buttons">
+                            {/* Role Toggle Button */}
+                            <button
+                              type="button"
+                              className={`btn-action-small ${item.role === "admin" ? "btn-demote" : "btn-promote"}`}
+                              disabled={isTogglingRole || isCurrentAdmin}
+                              onClick={() => handleToggleRole(item.teacherId, item.role)}
+                              title={isCurrentAdmin ? "Cannot demote your own admin account" : item.role === "admin" ? "Demote to Teacher" : "Make Admin"}
+                            >
+                              {isTogglingRole ? "..." : item.role === "admin" ? "Demote" : "Make Admin"}
+                            </button>
+
+                            {/* Status Toggle Button */}
+                            <button
+                              type="button"
+                              className={`btn-action-small ${item.status === "active" ? "btn-deactivate" : "btn-activate"}`}
+                              disabled={isTogglingStatus || isCurrentAdmin}
+                              onClick={() => handleToggleStatus(item.teacherId, item.status)}
+                              title={isCurrentAdmin ? "Cannot deactivate yourself" : item.status === "active" ? "Deactivate Account" : "Activate Account"}
+                            >
+                              {isTogglingStatus ? "..." : item.status === "active" ? "Deactivate" : "Activate"}
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Cards View (< 769px) */}
+            <div className="admin-mobile-cards-view">
+              {filteredUsers.map((item) => {
+                const isCurrentAdmin = item.teacherId === user?.teacherId;
+                const isTogglingRole = actionInProgress === `role-${item.teacherId}`;
+                const isTogglingStatus = actionInProgress === `status-${item.teacherId}`;
+
+                return (
+                  <div
+                    key={`mobile-${item._id || item.teacherId}`}
+                    className={`admin-mobile-card ${item.status === "inactive" ? "row-inactive" : ""}`}
+                  >
+                    {/* Top Row: User Avatar, Name, ID, Badges */}
+                    <div className="mobile-card-header">
+                      <div className="mobile-card-user-info">
+                        <div className={`user-avatar-badge ${item.role === "admin" ? "avatar-admin" : ""}`}>
+                          {item.name?.charAt(0)?.toUpperCase() || "U"}
                         </div>
-                      </td>
+                        <div className="user-text-info">
+                          <strong className="user-display-name">
+                            {item.name}
+                            {isCurrentAdmin && <span className="you-pill">YOU</span>}
+                          </strong>
+                          <span className="user-id-code">ID: {item.teacherId}</span>
+                        </div>
+                      </div>
+                      <div className="mobile-card-badges">
+                        <span className={`admin-role-badge ${item.role === "admin" ? "badge-admin" : "badge-teacher"}`}>
+                          {item.role === "admin" ? "🛡️ ADMIN" : "TEACHER"}
+                        </span>
+                        <span className={`admin-status-pill ${item.status === "active" ? "status-active" : "status-inactive"}`}>
+                          <span className="status-dot" />
+                          {item.status === "active" ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+                    </div>
 
-                      {/* Email */}
-                      <td>
+                    {/* Metadata Rows */}
+                    <div className="mobile-card-body">
+                      {/* Email with copy */}
+                      <div className="mobile-card-row">
+                        <span className="mobile-row-label">EMAIL</span>
                         <div className="admin-email-cell">
-                          <span>{item.email}</span>
+                          <span className="mobile-email-text">{item.email}</span>
                           <button
                             type="button"
                             className="admin-copy-icon-btn"
@@ -412,25 +546,11 @@ export default function AdminDashboard({ user }) {
                             📋
                           </button>
                         </div>
-                      </td>
+                      </div>
 
-                      {/* Role */}
-                      <td>
-                        <span className={`admin-role-badge ${item.role === "admin" ? "badge-admin" : "badge-teacher"}`}>
-                          {item.role === "admin" ? "🛡️ ADMIN" : "TEACHER"}
-                        </span>
-                      </td>
-
-                      {/* Status */}
-                      <td>
-                        <span className={`admin-status-pill ${item.status === "active" ? "status-active" : "status-inactive"}`}>
-                          <span className="status-dot" />
-                          {item.status === "active" ? "Active" : "Inactive"}
-                        </span>
-                      </td>
-
-                      {/* Google Sheets Addon */}
-                      <td>
+                      {/* Google Sheets Link */}
+                      <div className="mobile-card-row">
+                        <span className="mobile-row-label">GOOGLE SHEETS</span>
                         {item.googleConnected ? (
                           <div className="google-connected-tag" title={item.connectedSpreadsheetName || "Connected"}>
                             <span className="google-dot-green">✓</span>
@@ -439,54 +559,50 @@ export default function AdminDashboard({ user }) {
                         ) : (
                           <span className="google-disconnected-tag">Not Connected</span>
                         )}
-                      </td>
+                      </div>
 
-                      {/* Last Login Telemetry */}
-                      <td>
-                        <div className="telemetry-time-cell">
-                          <span className="time-primary">{formatDate(item.lastLoginAt)}</span>
-                        </div>
-                      </td>
+                      {/* Last Login */}
+                      <div className="mobile-card-row">
+                        <span className="mobile-row-label">LAST LOGIN</span>
+                        <span className="time-primary">{formatDate(item.lastLoginAt)}</span>
+                      </div>
 
-                      {/* Created At */}
-                      <td>
+                      {/* Registered Date */}
+                      <div className="mobile-card-row">
+                        <span className="mobile-row-label">REGISTERED</span>
                         <span className="time-secondary">
                           {item.createdAt ? new Date(item.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "—"}
                         </span>
-                      </td>
+                      </div>
+                    </div>
 
-                      {/* Actions */}
-                      <td style={{ textAlign: "right" }}>
-                        <div className="admin-action-buttons">
-                          {/* Role Toggle Button */}
-                          <button
-                            type="button"
-                            className={`btn-action-small ${item.role === "admin" ? "btn-demote" : "btn-promote"}`}
-                            disabled={isTogglingRole || isCurrentAdmin}
-                            onClick={() => handleToggleRole(item.teacherId, item.role)}
-                            title={isCurrentAdmin ? "Cannot demote your own admin account" : item.role === "admin" ? "Demote to Teacher" : "Make Admin"}
-                          >
-                            {isTogglingRole ? "..." : item.role === "admin" ? "Demote" : "Make Admin"}
-                          </button>
+                    {/* Action Buttons */}
+                    <div className="mobile-card-actions">
+                      <button
+                        type="button"
+                        className={`mobile-action-btn ${item.role === "admin" ? "btn-demote" : "btn-promote"}`}
+                        disabled={isTogglingRole || isCurrentAdmin}
+                        onClick={() => handleToggleRole(item.teacherId, item.role)}
+                        title={isCurrentAdmin ? "Cannot demote your own admin account" : item.role === "admin" ? "Demote to Teacher" : "Make Admin"}
+                      >
+                        {isTogglingRole ? "..." : item.role === "admin" ? "Demote" : "Make Admin"}
+                      </button>
 
-                          {/* Status Toggle Button */}
-                          <button
-                            type="button"
-                            className={`btn-action-small ${item.status === "active" ? "btn-deactivate" : "btn-activate"}`}
-                            disabled={isTogglingStatus || isCurrentAdmin}
-                            onClick={() => handleToggleStatus(item.teacherId, item.status)}
-                            title={isCurrentAdmin ? "Cannot deactivate yourself" : item.status === "active" ? "Deactivate Account" : "Activate Account"}
-                          >
-                            {isTogglingStatus ? "..." : item.status === "active" ? "Deactivate" : "Activate"}
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      <button
+                        type="button"
+                        className={`mobile-action-btn ${item.status === "active" ? "btn-deactivate" : "btn-activate"}`}
+                        disabled={isTogglingStatus || isCurrentAdmin}
+                        onClick={() => handleToggleStatus(item.teacherId, item.status)}
+                        title={isCurrentAdmin ? "Cannot deactivate yourself" : item.status === "active" ? "Deactivate Account" : "Activate Account"}
+                      >
+                        {isTogglingStatus ? "..." : item.status === "active" ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 
