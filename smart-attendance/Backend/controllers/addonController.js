@@ -1,6 +1,29 @@
+const mongoose = require("mongoose");
 const Teacher = require("../models/Teacher");
 const AttendanceCommand = require("../models/AttendanceCommand");
 const { getCachedData, setCachedData, delCachedData } = require("../config/redis");
+
+const DISCONNECT_UPDATE = {
+    googleConnected: false,
+    connectedSpreadsheetId: null,
+    connectedSpreadsheetName: null,
+    connectionTokenHash: null,
+    connectionTokenCreatedAt: null,
+    connectedClasses: [],
+    setupCompleted: false
+};
+
+const ALLOWED_COMMAND_TYPES = [
+    "FETCH_STUDENTS",
+    "CREATE_SESSION",
+    "MARK_PRESENT",
+    "FINALIZE_DAY",
+    "GET_ATTENDANCE_STATUS",
+    "SEND_EMAILS",
+    "GET_EMAIL_QUEUE_STATUS",
+    "SYNC_CLASSES"
+];
+
 // =========================
 // ADD-ON CONNECTION STATUS
 // =========================
@@ -15,7 +38,6 @@ const getAddonStatus = async (req, res) => {
                 teacher.googleConnected &&
                 teacher.connectedSpreadsheetId
             ),
-
             teacher: {
                 teacherId: teacher.teacherId,
                 googleEmail: teacher.googleEmail,
@@ -23,7 +45,6 @@ const getAddonStatus = async (req, res) => {
                 spreadsheetName: teacher.connectedSpreadsheetName
             }
         });
-
     } catch (error) {
         console.error("Add-on status error:", error);
 
@@ -49,21 +70,16 @@ const syncAddonClasses = async (req, res) => {
             });
         }
 
-        // Clean and normalize class names
         const cleanedClasses = [
             ...new Set(
                 classes
-                    .map(className =>
-                        String(className || "").trim()
-                    )
+                    .map((className) => String(className || "").trim())
                     .filter(Boolean)
             )
         ];
 
         const teacher = req.teacher;
-
         teacher.connectedClasses = cleanedClasses;
-
         await teacher.save();
 
         return res.status(200).json({
@@ -71,12 +87,8 @@ const syncAddonClasses = async (req, res) => {
             message: "Classes synchronized successfully.",
             classes: cleanedClasses
         });
-
     } catch (error) {
-        console.error(
-            "Sync Add-on classes error:",
-            error
-        );
+        console.error("Sync Add-on classes error:", error);
 
         return res.status(500).json({
             status: "error",
@@ -91,11 +103,14 @@ const syncAddonClasses = async (req, res) => {
 
 const getTeacherAddonStatus = async (req, res) => {
     try {
-
         const teacher = await Teacher.findOne({
             teacherId: req.teacher.teacherId,
             status: "active"
-        });
+        })
+            .select(
+                "teacherId googleConnected googleEmail connectedSpreadsheetId connectedSpreadsheetName connectedClasses"
+            )
+            .lean();
 
         if (!teacher) {
             return res.status(404).json({
@@ -106,32 +121,22 @@ const getTeacherAddonStatus = async (req, res) => {
 
         return res.status(200).json({
             status: "success",
-
             connected: Boolean(
                 teacher.googleConnected &&
                 teacher.connectedSpreadsheetId
             ),
-
             teacher: {
                 teacherId: teacher.teacherId,
                 googleEmail: teacher.googleEmail || null,
-                spreadsheetId:
-                    teacher.connectedSpreadsheetId || null,
-                spreadsheetName:
-                    teacher.connectedSpreadsheetName || null
+                spreadsheetId: teacher.connectedSpreadsheetId || null,
+                spreadsheetName: teacher.connectedSpreadsheetName || null
             },
-
             classes: Array.isArray(teacher.connectedClasses)
                 ? teacher.connectedClasses
                 : []
         });
-
     } catch (error) {
-
-        console.error(
-            "Teacher Add-on status error:",
-            error
-        );
+        console.error("Teacher Add-on status error:", error);
 
         return res.status(500).json({
             status: "error",
@@ -146,7 +151,6 @@ const getTeacherAddonStatus = async (req, res) => {
 
 const getNextAddonCommand = async (req, res) => {
     try {
-
         const teacher = req.teacher;
 
         // Recover stuck PROCESSING commands (Add-on crash / sidebar close)
@@ -166,33 +170,27 @@ const getNextAddonCommand = async (req, res) => {
             }
         );
 
-        const command =
-            await AttendanceCommand.findOneAndUpdate(
-                {
-                    teacherId: teacher.teacherId,
-
-                    spreadsheetId:
-                        teacher.connectedSpreadsheetId,
-
-                    status: "PENDING",
-
-                    $or: [
-                        { expiresAt: null },
-                        { expiresAt: { $gt: new Date() } }
-                    ]
-                },
-                {
-                    $set: {
-                        status: "PROCESSING"
-                    }
-                },
-                {
-                    sort: {
-                        createdAt: 1
-                    },
-                    returnDocument: "after"
+        const command = await AttendanceCommand.findOneAndUpdate(
+            {
+                teacherId: teacher.teacherId,
+                spreadsheetId: teacher.connectedSpreadsheetId,
+                status: "PENDING",
+                $or: [
+                    { expiresAt: null },
+                    { expiresAt: { $gt: new Date() } }
+                ]
+            },
+            {
+                $set: {
+                    status: "PROCESSING"
                 }
-            );
+            },
+            {
+                sort: { createdAt: 1 },
+                returnDocument: "after",
+                projection: { _id: 1, type: 1, payload: 1 }
+            }
+        ).lean();
 
         if (!command) {
             return res.status(200).json({
@@ -203,22 +201,14 @@ const getNextAddonCommand = async (req, res) => {
 
         return res.status(200).json({
             status: "success",
-
             command: {
                 id: command._id,
-
                 type: command.type,
-
                 payload: command.payload
             }
         });
-
     } catch (error) {
-
-        console.error(
-            "Get Add-on command error:",
-            error
-        );
+        console.error("Get Add-on command error:", error);
 
         return res.status(500).json({
             status: "error",
@@ -233,16 +223,13 @@ const getNextAddonCommand = async (req, res) => {
 
 const submitAddonCommandResult = async (req, res) => {
     try {
-
         const teacher = req.teacher;
+        const { commandId, status, result, errorMessage } = req.body;
 
-        const { commandId, status, result, errorMessage } =
-            req.body;
-
-        if (!commandId) {
+        if (!commandId || !mongoose.Types.ObjectId.isValid(commandId)) {
             return res.status(400).json({
                 status: "error",
-                message: "Command ID is required."
+                message: commandId ? "Invalid command ID format." : "Command ID is required."
             });
         }
 
@@ -253,15 +240,11 @@ const submitAddonCommandResult = async (req, res) => {
             });
         }
 
-        const command =
-            await AttendanceCommand.findOne({
-                _id: commandId,
-
-                teacherId: teacher.teacherId,
-
-                spreadsheetId:
-                    teacher.connectedSpreadsheetId
-            });
+        const command = await AttendanceCommand.findOne({
+            _id: commandId,
+            teacherId: teacher.teacherId,
+            spreadsheetId: teacher.connectedSpreadsheetId
+        });
 
         if (!command) {
             return res.status(404).json({
@@ -273,94 +256,71 @@ const submitAddonCommandResult = async (req, res) => {
         if (command.status !== "PROCESSING") {
             return res.status(400).json({
                 status: "error",
-                message:
-                    "Command is not currently being processed."
+                message: "Command is not currently being processed."
             });
         }
 
         command.status = status;
-
-        command.result =
-            status === "COMPLETED"
-                ? result || null
-                : null;
-
+        command.result = status === "COMPLETED" ? result || null : null;
         command.errorMessage =
             status === "FAILED"
-                ? String(
-                    errorMessage ||
-                    "Add-on command failed."
-                )
+                ? String(errorMessage || "Add-on command failed.")
                 : null;
-
         command.processedAt = new Date();
 
         await command.save();
 
-        // Cache student roster in Redis for instant future loads
+        const className = String(command.payload?.className || "").trim();
+
         if (
             command.type === "FETCH_STUDENTS" &&
             status === "COMPLETED" &&
             result &&
-            Array.isArray(result.students)
+            Array.isArray(result.students) &&
+            className
         ) {
-            const className = String(command.payload?.className || "").trim();
-            if (className) {
-                const cacheKey = `cache:students:${teacher.teacherId}:${className}`;
-                console.log(`[Redis SET] Caching ${result.students.length} students for "${className}"`);
-                setCachedData(cacheKey, result).catch(err => {
-                    console.warn("[Redis] Failed to cache students:", err.message);
-                });
-            }
+            const cacheKey = `cache:students:${teacher.teacherId}:${className}`;
+            console.log(`[Redis SET] Caching ${result.students.length} students for "${className}"`);
+            setCachedData(cacheKey, result).catch((err) => {
+                console.warn("[Redis] Failed to cache students:", err.message);
+            });
         }
 
-        // Cache attendance status in Redis (TTL: 10 mins or 24h if finalized)
         if (
             command.type === "GET_ATTENDANCE_STATUS" &&
             status === "COMPLETED" &&
-            result
+            result &&
+            className
         ) {
-            const className = String(command.payload?.className || "").trim();
-            if (className) {
-                const statusCacheKey = `cache:status:${teacher.teacherId}:${className}`;
-                const statusTtl = result.finalized ? 86400 : 600;
-                console.log(`[Redis SET] Caching attendance status for "${className}" (finalized: ${Boolean(result.finalized)})`);
-                setCachedData(statusCacheKey, result, statusTtl).catch(err => {
-                    console.warn("[Redis] Failed to cache status:", err.message);
-                });
-            }
+            const statusCacheKey = `cache:status:${teacher.teacherId}:${className}`;
+            const statusTtl = result.finalized ? 86400 : 600;
+            console.log(`[Redis SET] Caching attendance status for "${className}" (finalized: ${Boolean(result.finalized)})`);
+            setCachedData(statusCacheKey, result, statusTtl).catch((err) => {
+                console.warn("[Redis] Failed to cache status:", err.message);
+            });
         }
 
-        // Invalidate status cache on attendance changes (marks, finalization, session)
         if (
             ["MARK_PRESENT", "FINALIZE_DAY", "CREATE_SESSION"].includes(command.type) &&
-            status === "COMPLETED"
+            status === "COMPLETED" &&
+            className
         ) {
-            const className = String(command.payload?.className || "").trim();
-            if (className) {
-                const statusCacheKey = `cache:status:${teacher.teacherId}:${className}`;
-                console.log(`[Redis DEL] Invalidating status cache for "${className}" due to ${command.type}`);
-                delCachedData(statusCacheKey).catch(() => {});
-            }
+            const statusCacheKey = `cache:status:${teacher.teacherId}:${className}`;
+            console.log(`[Redis DEL] Invalidating status cache for "${className}" due to ${command.type}`);
+            delCachedData(statusCacheKey).catch(() => {});
         }
 
         return res.status(200).json({
             status: "success",
             message: "Command result stored."
         });
-
     } catch (error) {
-
-        console.error(
-            "Submit Add-on command result error:",
-            error
-        );
+        console.error("Submit Add-on command result error:", error);
 
         return res.status(500).json({
             status: "error",
-            message:
-                "Unable to store command result."
-            });
+            message: "Unable to store command result."
+        });
     }
 };
 
@@ -379,11 +339,12 @@ const createAttendanceCommand = async (req, res) => {
             });
         }
 
-        // Get the complete teacher document from MongoDB
         const teacher = await Teacher.findOne({
             teacherId: authTeacher.teacherId,
             status: "active"
-        });
+        })
+            .select("teacherId connectedSpreadsheetId")
+            .lean();
 
         if (!teacher) {
             return res.status(404).json({
@@ -392,32 +353,16 @@ const createAttendanceCommand = async (req, res) => {
             });
         }
 
-        const {
-            type,
-            payload = {}
-        } = req.body;
+        const { type, payload = {} } = req.body;
 
-        const allowedTypes = [
-            "FETCH_STUDENTS",
-            "CREATE_SESSION",
-            "MARK_PRESENT",
-            "FINALIZE_DAY",
-            "GET_ATTENDANCE_STATUS",
-            "SEND_EMAILS",
-            "GET_EMAIL_QUEUE_STATUS",
-            "SYNC_CLASSES"
-        ];
-
-        if (!allowedTypes.includes(type)) {
+        if (!ALLOWED_COMMAND_TYPES.includes(type)) {
             return res.status(400).json({
                 status: "error",
                 message: "Invalid attendance command type."
             });
         }
 
-        if (
-            !teacher.connectedSpreadsheetId
-        ) {
+        if (!teacher.connectedSpreadsheetId) {
             return res.status(400).json({
                 status: "error",
                 message: "No Google Sheet is connected."
@@ -441,7 +386,7 @@ const createAttendanceCommand = async (req, res) => {
                     Array.isArray(cachedRoster.students) &&
                     cachedRoster.students.length > 0
                 ) {
-                    console.log(`[Redis HIT] ⚡ Returning ${cachedRoster.students.length} cached students for "${className}"`);
+                    console.log(`[Redis HIT] Returning ${cachedRoster.students.length} cached students for "${className}"`);
                     const command = await AttendanceCommand.create({
                         teacherId: teacher.teacherId,
                         spreadsheetId: teacher.connectedSpreadsheetId,
@@ -466,7 +411,7 @@ const createAttendanceCommand = async (req, res) => {
                         }
                     });
                 }
-                console.log(`[Redis MISS] ⏳ No cache for "${className}". Forwarding FETCH_STUDENTS to Google Sheets.`);
+                console.log(`[Redis MISS] No cache for "${className}". Forwarding FETCH_STUDENTS to Google Sheets.`);
             }
         }
 
@@ -478,7 +423,7 @@ const createAttendanceCommand = async (req, res) => {
             } else {
                 const cachedStatus = await getCachedData(statusCacheKey);
                 if (cachedStatus && typeof cachedStatus === "object") {
-                    console.log(`[Redis HIT] ⚡ Returning cached attendance status for "${className}"`);
+                    console.log(`[Redis HIT] Returning cached attendance status for "${className}"`);
                     const command = await AttendanceCommand.create({
                         teacherId: teacher.teacherId,
                         spreadsheetId: teacher.connectedSpreadsheetId,
@@ -503,7 +448,7 @@ const createAttendanceCommand = async (req, res) => {
                         }
                     });
                 }
-                console.log(`[Redis MISS] ⏳ No status cache for "${className}". Forwarding GET_ATTENDANCE_STATUS to Google Sheets.`);
+                console.log(`[Redis MISS] No status cache for "${className}". Forwarding GET_ATTENDANCE_STATUS to Google Sheets.`);
             }
         }
 
@@ -513,23 +458,15 @@ const createAttendanceCommand = async (req, res) => {
             type,
             payload,
             status: "PENDING",
-
-            // Command valid for 2 minutes
-            expiresAt: new Date(
-                Date.now() + 2 * 60 * 1000
-            )
+            expiresAt: new Date(Date.now() + 2 * 60 * 1000)
         });
 
         return res.status(201).json({
             status: "success",
             commandId: command._id.toString()
         });
-
     } catch (error) {
-        console.error(
-            "Create attendance command error:",
-            error
-        );
+        console.error("Create attendance command error:", error);
 
         return res.status(500).json({
             status: "error",
@@ -538,23 +475,28 @@ const createAttendanceCommand = async (req, res) => {
     }
 };
 
-
 // ==========================================
 // GET ATTENDANCE COMMAND RESULT
 // ==========================================
 
-const getAttendanceCommandResult = async (
-    req,
-    res
-) => {
+const getAttendanceCommandResult = async (req, res) => {
     try {
         const teacher = req.teacher;
+        const { commandId } = req.params;
 
-        const command =
-            await AttendanceCommand.findOne({
-                _id: req.params.commandId,
-                teacherId: teacher.teacherId
+        if (!mongoose.Types.ObjectId.isValid(commandId)) {
+            return res.status(400).json({
+                status: "error",
+                message: "Invalid command ID."
             });
+        }
+
+        const command = await AttendanceCommand.findOne({
+            _id: commandId,
+            teacherId: teacher.teacherId
+        })
+            .select("_id status result errorMessage type payload")
+            .lean();
 
         if (!command) {
             return res.status(404).json({
@@ -563,7 +505,6 @@ const getAttendanceCommandResult = async (
             });
         }
 
-        // Cache to Redis on poll completion (bridges local and deployed Add-on submissions)
         if (command.status === "COMPLETED" && command.result) {
             const className = String(command.payload?.className || "").trim();
             if (className) {
@@ -585,12 +526,8 @@ const getAttendanceCommandResult = async (
             result: command.result,
             errorMessage: command.errorMessage
         });
-
     } catch (error) {
-        console.error(
-            "Get attendance command result error:",
-            error
-        );
+        console.error("Get attendance command result error:", error);
 
         return res.status(500).json({
             status: "error",
@@ -601,87 +538,73 @@ const getAttendanceCommandResult = async (
 
 // Disconnect initiated from Add-on (uses req.teacher set by addonAuthMiddleware)
 const disconnectAddon = async (req, res) => {
-  try {
-    const teacher = req.teacher;
+    try {
+        const teacher = req.teacher;
 
-    if (!teacher) {
-      return res.status(401).json({
-        status: "error",
-        message: "Teacher authentication failed"
-      });
+        if (!teacher) {
+            return res.status(401).json({
+                status: "error",
+                message: "Teacher authentication failed"
+            });
+        }
+
+        Object.assign(teacher, DISCONNECT_UPDATE);
+        await teacher.save();
+
+        return res.json({
+            status: "success",
+            message: "Smart Attendance disconnected successfully."
+        });
+    } catch (error) {
+        console.error("disconnectAddon error:", error);
+
+        return res.status(500).json({
+            status: "error",
+            message: "Failed to disconnect Smart Attendance."
+        });
     }
-
-    teacher.googleConnected = false;
-    teacher.connectedSpreadsheetId = null;
-    teacher.connectedSpreadsheetName = null;
-    teacher.connectionTokenHash = null;
-    teacher.connectionTokenCreatedAt = null;
-    teacher.connectedClasses = [];
-    teacher.setupCompleted = false;
-
-    await teacher.save();
-
-    return res.json({
-      status: "success",
-      message: "Smart Attendance disconnected successfully."
-    });
-  } catch (error) {
-    console.error("disconnectAddon error:", error);
-
-    return res.status(500).json({
-      status: "error",
-      message: "Failed to disconnect Smart Attendance."
-    });
-  }
 };
 
 // Disconnect initiated from Website (uses req.teacher set by protect JWT middleware)
 const disconnectFromWebsite = async (req, res) => {
-  try {
-    const teacher = await Teacher.findOne({ teacherId: req.teacher.teacherId });
+    try {
+        const updated = await Teacher.findOneAndUpdate(
+            { teacherId: req.teacher.teacherId },
+            { $set: DISCONNECT_UPDATE },
+            { new: false }
+        )
+            .select("_id")
+            .lean();
 
-    if (!teacher) {
-      return res.status(404).json({
-        status: "error",
-        message: "Teacher not found"
-      });
+        if (!updated) {
+            return res.status(404).json({
+                status: "error",
+                message: "Teacher not found"
+            });
+        }
+
+        return res.json({
+            status: "success",
+            message: "Disconnected Google Sheets successfully."
+        });
+    } catch (error) {
+        console.error("disconnectFromWebsite error:", error);
+
+        return res.status(500).json({
+            status: "error",
+            message: "Failed to disconnect Google Sheets."
+        });
     }
-
-    teacher.googleConnected = false;
-    teacher.connectedSpreadsheetId = null;
-    teacher.connectedSpreadsheetName = null;
-    teacher.connectionTokenHash = null;
-    teacher.connectionTokenCreatedAt = null;
-    teacher.connectedClasses = [];
-    teacher.setupCompleted = false;
-
-    await teacher.save();
-
-    return res.json({
-      status: "success",
-      message: "Disconnected Google Sheets successfully."
-    });
-  } catch (error) {
-    console.error("disconnectFromWebsite error:", error);
-
-    return res.status(500).json({
-      status: "error",
-      message: "Failed to disconnect Google Sheets."
-    });
-  }
 };
 
 module.exports = {
     getAddonStatus,
     syncAddonClasses,
     getTeacherAddonStatus,
-
     getNextAddonCommand,
     submitAddonCommandResult,
-
     createAttendanceCommand,
     getAttendanceCommandResult,
-
     disconnectAddon,
     disconnectFromWebsite
 };

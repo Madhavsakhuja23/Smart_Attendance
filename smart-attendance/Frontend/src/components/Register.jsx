@@ -2,6 +2,10 @@ import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { registerTeacher } from "../api/backendApi";
 import BrandLogo from "./BrandLogo";
+import PasswordInput from "./PasswordInput";
+import PasswordStrengthChecklist from "./PasswordStrengthChecklist";
+import { isPasswordStrong } from "../utils/passwordValidation";
+import { AlertTriangleIcon } from "./Icons";
 
 export default function Register({ onRegister, onSwitchToLogin }) {
   const [name, setName] = useState("");
@@ -13,25 +17,8 @@ export default function Register({ onRegister, onSwitchToLogin }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Live password validation checks
-  const passwordChecks = useMemo(() => {
-    return {
-      minLength: password.length >= 8,
-      hasUpper: /[A-Z]/.test(password),
-      hasLower: /[a-z]/.test(password),
-      hasNumber: /[0-9]/.test(password),
-      hasSpecial: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]/.test(password),
-    };
-  }, [password]);
+  const isPasswordValid = useMemo(() => isPasswordStrong(password), [password]);
 
-  const isPasswordValid =
-    passwordChecks.minLength &&
-    passwordChecks.hasUpper &&
-    passwordChecks.hasLower &&
-    passwordChecks.hasNumber &&
-    passwordChecks.hasSpecial;
-
-  // Email format check
   const isEmailFormatValid = useMemo(() => {
     if (!email) return true;
     return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email.trim());
@@ -81,14 +68,12 @@ export default function Register({ onRegister, onSwitchToLogin }) {
   return (
     <div className="auth-page-container">
       <div className="auth-card register-card">
-        {/* Brand Header */}
         <div className="auth-brand-header">
           <BrandLogo className="auth-logo-badge" />
           <h1 className="auth-title">Smart Attendance</h1>
-          <p className="auth-subtitle">Create Your Account</p>
+          <p className="auth-subtitle">Create Your Faculty Account</p>
         </div>
 
-        {/* Tab Switcher */}
         <div className="auth-tab-switch" role="tablist">
           <button
             type="button"
@@ -109,10 +94,9 @@ export default function Register({ onRegister, onSwitchToLogin }) {
           </button>
         </div>
 
-        {/* Registration Form */}
         <form onSubmit={handleSubmit} className="auth-form" noValidate>
           <div className="form-group">
-            <label htmlFor="reg-name">FULL NAME</label>
+            <label htmlFor="reg-name">Full Name</label>
             <input
               id="reg-name"
               type="text"
@@ -125,7 +109,7 @@ export default function Register({ onRegister, onSwitchToLogin }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="reg-email">EMAIL</label>
+            <label htmlFor="reg-email">Email</label>
             <input
               id="reg-email"
               type="email"
@@ -143,54 +127,32 @@ export default function Register({ onRegister, onSwitchToLogin }) {
 
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="reg-password">PASSWORD</label>
-              <div className="password-input-wrapper">
-                <input
-                  id="reg-password"
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Create strong password"
-                  autoComplete="new-password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowPassword(!showPassword)}
-                  title={showPassword ? "Hide password" : "Show password"}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  tabIndex={-1}
-                >
-                  {showPassword ? "👁️" : "👁️‍🗨️"}
-                </button>
-              </div>
+              <label htmlFor="reg-password">Password</label>
+              <PasswordInput
+                id="reg-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Create strong password"
+                autoComplete="new-password"
+                showPassword={showPassword}
+                onToggleShow={() => setShowPassword((prev) => !prev)}
+                required
+              />
             </div>
 
             <div className="form-group">
-              <label htmlFor="reg-confirm-password">CONFIRM PASSWORD</label>
-              <div className="password-input-wrapper">
-                <input
-                  id="reg-confirm-password"
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter password"
-                  className={confirmPassword && password !== confirmPassword ? "input-error" : ""}
-                  autoComplete="new-password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  title={showConfirmPassword ? "Hide password" : "Show password"}
-                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                  tabIndex={-1}
-                >
-                  {showConfirmPassword ? "👁️" : "👁️‍🗨️"}
-                </button>
-              </div>
+              <label htmlFor="reg-confirm-password">Confirm Password</label>
+              <PasswordInput
+                id="reg-confirm-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Re-enter password"
+                className={confirmPassword && password !== confirmPassword ? "input-error" : ""}
+                autoComplete="new-password"
+                showPassword={showConfirmPassword}
+                onToggleShow={() => setShowConfirmPassword((prev) => !prev)}
+                required
+              />
             </div>
           </div>
 
@@ -198,36 +160,12 @@ export default function Register({ onRegister, onSwitchToLogin }) {
             <div className="field-hint error-hint">Passwords do not match</div>
           )}
 
-          {/* Password Criteria Checklist */}
-          <div className="password-criteria-box">
-            <span className="criteria-title">PASSWORD REQUIREMENTS</span>
-            <div className="criteria-grid">
-              <div className={`criteria-item ${passwordChecks.minLength ? "met" : ""}`}>
-                <span className="criteria-icon">{passwordChecks.minLength ? "✓" : "○"}</span>
-                <span>At least 8 characters</span>
-              </div>
-              <div className={`criteria-item ${passwordChecks.hasUpper ? "met" : ""}`}>
-                <span className="criteria-icon">{passwordChecks.hasUpper ? "✓" : "○"}</span>
-                <span>Uppercase letter (A-Z)</span>
-              </div>
-              <div className={`criteria-item ${passwordChecks.hasLower ? "met" : ""}`}>
-                <span className="criteria-icon">{passwordChecks.hasLower ? "✓" : "○"}</span>
-                <span>Lowercase letter (a-z)</span>
-              </div>
-              <div className={`criteria-item ${passwordChecks.hasNumber ? "met" : ""}`}>
-                <span className="criteria-icon">{passwordChecks.hasNumber ? "✓" : "○"}</span>
-                <span>At least one number (0-9)</span>
-              </div>
-              <div className={`criteria-item ${passwordChecks.hasSpecial ? "met" : ""}`}>
-                <span className="criteria-icon">{passwordChecks.hasSpecial ? "✓" : "○"}</span>
-                <span>Special character (!@#$%^&*)</span>
-              </div>
-            </div>
-          </div>
+          <PasswordStrengthChecklist password={password} />
 
           {error && (
             <div className="alert error auth-alert" role="alert">
-              <span>⚠ {error}</span>
+              <AlertTriangleIcon size={16} />
+              <span>{error}</span>
             </div>
           )}
 
@@ -243,7 +181,6 @@ export default function Register({ onRegister, onSwitchToLogin }) {
           </button>
         </form>
 
-        {/* Switch Prompt */}
         <div className="auth-footer-prompt">
           <p>
             Already have an account?{" "}
@@ -257,7 +194,6 @@ export default function Register({ onRegister, onSwitchToLogin }) {
           </p>
         </div>
 
-        {/* Legal Disclaimer */}
         <div className="auth-legal-note">
           By registering, you agree to our{" "}
           <Link to="/terms">Terms of Service</Link> and{" "}

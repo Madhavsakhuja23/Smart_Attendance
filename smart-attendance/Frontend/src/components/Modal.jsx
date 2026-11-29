@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { XIcon } from "./Icons";
 
 export default function Modal({
   isOpen,
@@ -67,7 +68,7 @@ export default function Modal({
               onClick={onClose}
               aria-label="Close dialog"
             >
-              ✕
+              <XIcon size={16} />
             </button>
           )}
         </div>

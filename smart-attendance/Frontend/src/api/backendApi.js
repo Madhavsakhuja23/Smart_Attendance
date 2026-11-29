@@ -51,7 +51,7 @@ const request = async (endpoint, options = {}) => {
 
         } catch (error) {
             if (error.name === "AbortError") {
-                throw new Error("Request timed out. Please try again.");
+                throw new Error("Request timed out. Please try again.", { cause: error });
             }
 
             throw error;

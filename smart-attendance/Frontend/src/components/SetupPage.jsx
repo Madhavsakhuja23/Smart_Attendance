@@ -1,703 +1,399 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import BrandLogo from "./BrandLogo";
-
+import { useEffect, useState, useRef, useCallback } from "react";
 import {
-    generatePairingCode,
-    getAddonConnectionStatus,
-    createAttendanceCommand,
-    getAttendanceCommandResult
+  generatePairingCode,
+  getAddonConnectionStatus,
+  createAttendanceCommand,
+  getAttendanceCommandResult
 } from "../services/api";
 import { SMART_ATTENDANCE_ADDON_URL, YOUTUBE_TUTORIAL_URL } from "../config";
-
+import { useToast } from "../context/useToast";
+import {
+  AlertTriangleIcon,
+  ArrowRightIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  InfoIcon,
+  KeyIcon,
+  PlayCircleIcon,
+  SlidersIcon,
+  SpreadsheetIcon
+} from "./Icons";
 
 export default function SetupPage({
-    teacher,
-    onLogout,
-    onSetupComplete,
-    onGoToDashboard
-})  {
+  teacher,
+  onSetupComplete,
+  onGoToDashboard
+}) {
+  const { showToast } = useToast();
+  const mountedRef = useRef(true);
 
-    const [pairingCode, setPairingCode] = useState("");
-    const [expiresAt, setExpiresAt] = useState("");
+  const [pairingCode, setPairingCode] = useState("");
+  const [expiresAt, setExpiresAt] = useState("");
+  const [copiedCode, setCopiedCode] = useState(false);
 
-    const [connected, setConnected] = useState(false);
-    const [connectionInfo, setConnectionInfo] = useState(null);
+  const [connected, setConnected] = useState(false);
+  const [connectionInfo, setConnectionInfo] = useState(null);
 
-    const [loadingCode, setLoadingCode] = useState(false);
-    const [checkingConnection, setCheckingConnection] =
-        useState(false);
+  const [loadingCode, setLoadingCode] = useState(false);
+  const [checkingConnection, setCheckingConnection] = useState(true);
+  const [error, setError] = useState("");
 
-    const [error, setError] = useState("");
+  const verifyAddonConnection = useCallback(async (isActive) => {
+    try {
+      const result = await getAddonConnectionStatus();
 
+      if (!isActive()) return;
 
-    // ==========================================
-    // CHECK CURRENT CONNECTION
-    // ==========================================
+      if (!result.connected) {
+        setConnected(false);
+        setConnectionInfo(null);
+        return;
+      }
 
-const checkConnection = async () => {
+      setConnected(true);
 
+      const command = await createAttendanceCommand("SYNC_CLASSES", {});
+      if (!command?.commandId) {
+        throw new Error("Unable to start class synchronization.");
+      }
+
+      let commandResult = null;
+      const maxAttempts = 40;
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (!isActive()) return;
+
+        commandResult = await getAttendanceCommandResult(command.commandId);
+        if (commandResult.commandStatus === "COMPLETED") break;
+        if (commandResult.commandStatus === "FAILED") {
+          throw new Error(commandResult.errorMessage || "Class synchronization failed.");
+        }
+      }
+
+      if (!isActive()) return;
+
+      if (!commandResult || commandResult.commandStatus !== "COMPLETED") {
+        throw new Error(
+          "Class synchronization timed out. Please make sure the Smart Attendance add-on is open in Google Sheets."
+        );
+      }
+
+      const syncedClasses = commandResult.result?.classes || [];
+      const updatedTeacherData = {
+        ...(result.teacher || {}),
+        classes: syncedClasses,
+        setupCompleted: true,
+        googleConnected: true
+      };
+
+      setConnectionInfo(updatedTeacherData);
+      setConnected(true);
+
+      if (typeof onSetupComplete === "function") {
+        onSetupComplete({
+          connected: true,
+          teacher: updatedTeacherData
+        });
+      }
+    } catch (err) {
+      if (isActive()) {
+        setError(err.message || "Unable to check connection.");
+      }
+    } finally {
+      if (isActive()) {
+        setCheckingConnection(false);
+      }
+    }
+  }, [onSetupComplete]);
+
+  const checkConnection = () => {
     setCheckingConnection(true);
+    setError("");
+    verifyAddonConnection(() => mountedRef.current);
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    let active = true;
+    (async () => {
+      await verifyAddonConnection(() => active && mountedRef.current);
+    })();
+    return () => {
+      active = false;
+      mountedRef.current = false;
+    };
+  }, [verifyAddonConnection]);
+
+  const handleGenerateCode = async () => {
+    setLoadingCode(true);
     setError("");
 
     try {
-
-        // ==========================================
-        // STEP 1: CHECK CONNECTION
-        // ==========================================
-
-        const result =
-            await getAddonConnectionStatus();
-
-
-        if (!result.connected) {
-
-            setConnected(false);
-            setConnectionInfo(null);
-
-            return;
-        }
-
-
-        // ==========================================
-        // STEP 2: CONNECTION EXISTS
-        // ==========================================
-
-        setConnected(true);
-
-
-        // ==========================================
-        // STEP 3: ASK ADD-ON TO SYNC CLASSES
-        // ==========================================
-
-        const command =
-            await createAttendanceCommand(
-                "SYNC_CLASSES",
-                {}
-            );
-
-
-        if (
-            !command ||
-            !command.commandId
-        ) {
-            throw new Error(
-                "Unable to start class synchronization."
-            );
-        }
-
-
-        // ==========================================
-        // STEP 4: WAIT FOR ADD-ON
-        // ==========================================
-
-        let commandResult = null;
-
-        const maxAttempts = 40;
-
-        for (
-            let attempt = 0;
-            attempt < maxAttempts;
-            attempt++
-        ) {
-
-            await new Promise(
-                resolve =>
-                    setTimeout(
-                        resolve,
-                        1000
-                    )
-            );
-
-
-            commandResult =
-                await getAttendanceCommandResult(
-                    command.commandId
-                );
-
-
-            if (
-                commandResult.commandStatus ===
-                "COMPLETED"
-            ) {
-                break;
-            }
-
-
-            if (
-                commandResult.commandStatus ===
-                "FAILED"
-            ) {
-                throw new Error(
-                    commandResult.errorMessage ||
-                    "Class synchronization failed."
-                );
-            }
-        }
-
-
-        // ==========================================
-        // STEP 5: VERIFY RESULT
-        // ==========================================
-
-        if (
-            !commandResult ||
-            commandResult.commandStatus !==
-            "COMPLETED"
-        ) {
-            throw new Error(
-                "Class synchronization timed out. Please make sure the Smart Attendance add-on is open in Google Sheets."
-            );
-        }
-
-
-        const syncedClasses =
-            commandResult.result?.classes || [];
-
-
-        // ==========================================
-        // STEP 6: UPDATE UI & NOTIFY PARENT
-        // ==========================================
-
-        const updatedTeacherData = {
-            ...(result.teacher || {}),
-            classes: syncedClasses,
-            setupCompleted: true,
-            googleConnected: true,
-        };
-
-        setConnectionInfo(updatedTeacherData);
-        setConnected(true);
-
-        // Immediately synchronize the parent App state.
-        // This removes the need for a page refresh after Check Connection.
-        if (typeof onSetupComplete === "function") {
-            onSetupComplete({
-                connected: true,
-                teacher: updatedTeacherData,
-            });
-        }
-
-
-    } catch (error) {
-
-        console.error(
-            "Connection/sync error:",
-            error
-        );
-
-        setError(
-            error.message ||
-            "Unable to check connection."
-        );
-
+      const result = await generatePairingCode();
+      setPairingCode(result.pairingCode);
+      setExpiresAt(result.expiresAt);
+    } catch (err) {
+      setError(err.message || "Unable to generate pairing code.");
     } finally {
-
-        setCheckingConnection(false);
-
+      setLoadingCode(false);
     }
-};
-
-
-    // ==========================================
-    // CHECK ON PAGE LOAD
-    // ==========================================
-
-    useEffect(() => {
-        checkConnection();
-    }, []);
-
-
-    // ==========================================
-    // GENERATE PAIRING CODE
-    // ==========================================
-
-    const handleGenerateCode = async () => {
-
-        setLoadingCode(true);
-        setError("");
-
-        try {
-
-            const result =
-                await generatePairingCode();
-
-            setPairingCode(
-                result.pairingCode
-            );
-
-            setExpiresAt(
-                result.expiresAt
-            );
-
-        } catch (error) {
-
-            setError(
-                error.message ||
-                "Unable to generate pairing code."
-            );
-
-        } finally {
-
-            setLoadingCode(false);
-        }
-    };
-
-
-    // ==========================================
-    // RENDER
-    // ==========================================
-
-    return (
-        <div className="setup-page">
-
-            <div className="setup-container">
-
-                {/* Header */}
-
-                <div className="setup-header">
-
-                    <div className="setup-brand">
-                        <BrandLogo className="brand-icon" />
-                        <h1>
-                            Smart Attendance
-                        </h1>
-
-                    </div>
-
-                    <button
-                        className="logout-button"
-                        onClick={onLogout}
-                    >
-                        Logout
-                    </button>
-
-                </div>
-
-
-                {/* Welcome */}
-
-                <div className="setup-welcome-card">
-
-                    <div className="setup-welcome-icon">
-                        🎉
-                    </div>
-
-                    <div>
-
-                        <h2>
-                            Welcome,{" "}
-                            {teacher.name?.split(" ")[0]}!
-                        </h2>
-
-                        <p>
-                            Complete the setup below to
-                            connect your Google Spreadsheet
-                            with Smart Attendance.
-                        </p>
-
-                    </div>
-
-                </div>
-
-
-                {/* Error */}
-
-                {error && (
-
-                    <div
-                        className="setup-error"
-                        style={{
-                            marginBottom: "20px",
-                            padding: "15px",
-                            borderRadius: "8px"
-                        }}
-                    >
-                        {error}
-                    </div>
-
-                )}
-
-
-                {/* Already Connected */}
-
-                {connected ? (
-
-                    <div className="setup-steps-card">
-
-                        <div className="setup-steps-heading">
-
-                            <div className="section-icon">
-                                ✅
-                            </div>
-
-                            <div>
-
-                                <h3>
-                                    Setup Complete
-                                </h3>
-
-                                <p>
-                                    Your Google Spreadsheet
-                                    is connected.
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div
-                            style={{
-                                padding: "20px"
-                            }}
-                        >
-
-                            <p>
-                                <strong>
-                                    Google Account:
-                                </strong>
-                                <br />
-                                {connectionInfo?.googleEmail}
-                            </p>
-
-                            <p>
-                                <strong>
-                                    Spreadsheet:
-                                </strong>
-                                <br />
-                                {connectionInfo?.spreadsheetName}
-                            </p>
-
-                            <p>
-                                <strong>
-                                    Classes:
-                                </strong>
-                                <br />
-                                {connectionInfo?.classes?.length
-                                    ? connectionInfo.classes.join(", ")
-                                    : "No classes synchronized yet."
-                                }
-                            </p>
-
-                            <button
-    className="btn btn-primary"
-    style={{ marginTop: "16px" }}
-    onClick={onGoToDashboard}
->
-    Go to Dashboard
-</button>
-
-                        </div>
-
-                    </div>
-
-                ) : (
-
-                    <div className="setup-steps-card">
-
-                        <div className="setup-steps-heading">
-
-                            <div className="section-icon">
-                                ⚙️
-                            </div>
-
-                            <div>
-
-                                <h3>
-                                    Setup Required
-                                </h3>
-
-                                <p>
-                                    Connect your Google
-                                    Spreadsheet in three steps.
-                                </p>
-
-                            </div>
-
-                        </div>
-
-
-                        <div className="setup-steps-list">
-
-
-                            {/* STEP 1 */}
-
-                            <div className="setup-step">
-
-                                <div className="step-number">
-                                    1
-                                </div>
-
-                                <div className="step-content">
-
-                                    <h4>
-                                        Install Smart Attendance
-                                    </h4>
-
-                                    <p>
-                                        Install and launch the Smart Attendance System
-                                        Add-on inside your Google Sheet.
-                                    </p>
-
-                                    <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "10px" }}>
-                                        <a
-                                            href={SMART_ATTENDANCE_ADDON_URL}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="setup-action-button"
-                                        >
-                                            Install Smart Attendance Add-on
-                                        </a>
-                                        <a
-                                            href={YOUTUBE_TUTORIAL_URL}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="setup-action-button"
-                                            style={{ backgroundColor: "#cc0000", borderColor: "#cc0000", color: "#fff" }}
-                                        >
-                                            ▶ Watch Video Tutorial
-                                        </a>
-                                    </div>
-
-                                </div>
-
-                                <span className="step-status">
-                                    Required
-                                </span>
-
-                            </div>
-
-
-                            {/* STEP 2 */}
-
-                            <div className="setup-step">
-
-                                <div className="step-number">
-                                    2
-                                </div>
-
-                                <div className="step-content">
-
-                                    <h4>
-                                        Generate Pairing Code
-                                    </h4>
-
-                                    <p>
-                                        Generate a temporary code,
-                                        then enter it in the
-                                        Smart Attendance Add-on
-                                        inside your Google Sheet.
-                                    </p>
-
-
-                                    <button
-                                        onClick={
-                                            handleGenerateCode
-                                        }
-                                        disabled={
-                                            loadingCode
-                                        }
-                                        className="setup-action-button"
-                                    >
-
-                                        {loadingCode
-                                            ? "Generating..."
-                                            : "Generate Pairing Code"
-                                        }
-
-                                    </button>
-
-
-                                    {pairingCode && (
-                                        <div className="pairing-code-box">
-                                            <div className="pairing-code-label">
-                                                Your pairing code:
-                                            </div>
-                                            <div className="pairing-code-display">
-                                                {pairingCode}
-                                            </div>
-                                            {expiresAt && (
-                                                <small className="pairing-code-expiry">
-                                                    Expires at:{" "}
-                                                    {new Date(
-                                                        expiresAt
-                                                    ).toLocaleString()}
-                                                </small>
-                                            )}
-                                        </div>
-                                    )}
-
-                                </div>
-
-                                <span className="step-status">
-                                    Required
-                                </span>
-
-                            </div>
-
-
-                            {/* STEP 3 */}
-
-                            <div className="setup-step">
-
-                                <div className="step-number">
-                                    3
-                                </div>
-
-                                <div className="step-content">
-
-                                    <h4>
-                                        Verify Connection
-                                    </h4>
-
-                                    <p>
-                                        After entering the pairing
-                                        code in Google Sheets,
-                                        verify your connection.
-                                    </p>
-
-
-                                    <button
-                                        onClick={
-                                            checkConnection
-                                        }
-                                        disabled={
-                                            checkingConnection
-                                        }
-                                        className="setup-action-button"
-                                    >
-
-                                        {checkingConnection
-                                            ? "Checking..."
-                                            : "Check Connection"
-                                        }
-
-                                    </button>
-
-                                </div>
-
-                                <span className="step-status">
-                                    {checkingConnection
-                                        ? "Checking"
-                                        : "Waiting"
-                                    }
-                                </span>
-
- 
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                )}
-
-
-                {/* Instructions */}
-
-                {!connected && (
-
-                    <div className="setup-info-banner">
-
-                        <div className="setup-info-icon">
-                            ℹ️
-                        </div>
-
-                        <div>
-
-                            <strong>
-                                How to connect your Google Sheet
-                            </strong>
-
-                            <p>
-                                Open the Google Spreadsheet
-                                where you keep your attendance
-                                data. Then open:
-                            </p>
-
-                            <p>
-                                <strong>
-                                    Extensions → Smart Attendance
-                                    → Connect Smart Attendance
-                                </strong>
-                            </p>
-
-                            <p>
-                                Enter the pairing code generated
-                                above. Once connected, return here
-                                and click "Check Connection".
-                            </p>
-
-                            <div style={{ marginTop: "12px" }}>
-                                <a
-                                    href={YOUTUBE_TUTORIAL_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    style={{
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        gap: "6px",
-                                        color: "#cc0000",
-                                        fontWeight: "600",
-                                        textDecoration: "none"
-                                    }}
-                                >
-                                    ▶ Need help? Watch the YouTube Setup Tutorial
-                                </a>
-                            </div>
-
-                        </div>
-
-                    </div>
-
-                )}
-
-
-                {/* Account Info */}
-
-                <div className="setup-account-card">
-
-                    <h4>
-                        Your Account
-                    </h4>
-
-                    <div className="setup-account-details">
-
-                        <div>
-                            <span>NAME</span>
-                            <strong>
-                                {teacher.name}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>ID</span>
-                            <strong>
-                                {teacher.teacherId}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>EMAIL</span>
-                            <strong>
-                                {teacher.email}
-                            </strong>
-                        </div>
-
-                        <div>
-                            <span>STATUS</span>
-                            <strong className="setup-status-active">
-                                Active
-                            </strong>
-                        </div>
-
-                    </div>
-
-                </div>
-
+  };
+
+  const handleCopyCode = () => {
+    if (!pairingCode) return;
+    navigator.clipboard.writeText(pairingCode).then(() => {
+      setCopiedCode(true);
+      showToast("Pairing code copied to clipboard", "info");
+      setTimeout(() => setCopiedCode(false), 2000);
+    });
+  };
+
+  return (
+    <div className="setup-page">
+      <div className="setup-container">
+        {/* Welcome Banner */}
+        <section className="setup-welcome-card">
+          <div className="setup-welcome-icon">
+            <SpreadsheetIcon size={24} />
+          </div>
+          <div className="setup-welcome-body">
+            <span className="welcome-label">ONBOARDING WORKFLOW</span>
+            <h2>Welcome, {teacher.name?.split(" ")[0]}</h2>
+            <p>
+              Pair your Google Spreadsheet with Smart Attendance in three steps to begin syncing rosters and managing sessions.
+            </p>
+          </div>
+        </section>
+
+        {error && (
+          <div className="alert error" role="alert">
+            <AlertTriangleIcon size={16} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {connected ? (
+          <section className="setup-steps-card">
+            <div className="setup-steps-heading">
+              <div className="section-icon sheets-icon-badge">
+                <CheckCircleIcon size={20} />
+              </div>
+              <div>
+                <h3>Setup Complete</h3>
+                <p>Your Google Spreadsheet is paired and ready.</p>
+              </div>
             </div>
 
-        </div>
-    );
+            <div className="setup-connected-summary">
+              <div className="setup-account-details">
+                <div>
+                  <span>Google Account</span>
+                  <strong>{connectionInfo?.googleEmail || "—"}</strong>
+                </div>
+                <div>
+                  <span>Spreadsheet</span>
+                  <strong>{connectionInfo?.spreadsheetName || "—"}</strong>
+                </div>
+                <div style={{ gridColumn: "span 2" }}>
+                  <span>Synchronized Classes</span>
+                  <strong>
+                    {connectionInfo?.classes?.length
+                      ? connectionInfo.classes.join(", ")
+                      : "No classes synchronized yet."}
+                  </strong>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ marginTop: "20px" }}
+                onClick={onGoToDashboard}
+              >
+                <span>Go to Dashboard</span>
+                <ArrowRightIcon size={16} />
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="setup-steps-card">
+            <div className="setup-steps-heading">
+              <div className="section-icon">
+                <SlidersIcon size={18} />
+              </div>
+              <div>
+                <h3>Connect Google Sheets</h3>
+                <p>Follow the three verification steps below to pair your sheet.</p>
+              </div>
+            </div>
+
+            <div className="setup-steps-list">
+              {/* STEP 1 */}
+              <div className="setup-step">
+                <div className="step-number">1</div>
+                <div className="step-content">
+                  <h4>Install Smart Attendance Add-on</h4>
+                  <p>
+                    Install and open the Smart Attendance System Add-on inside your target Google Spreadsheet.
+                  </p>
+                  <div className="setup-step-actions">
+                    <a
+                      href={SMART_ATTENDANCE_ADDON_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-primary"
+                    >
+                      <span>Open Google Workspace Marketplace</span>
+                      <ExternalLinkIcon size={14} />
+                    </a>
+                    <a
+                      href={YOUTUBE_TUTORIAL_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-secondary"
+                    >
+                      <PlayCircleIcon size={15} />
+                      <span>Watch Video Guide</span>
+                    </a>
+                  </div>
+                </div>
+                <span className="step-status">Step 1</span>
+              </div>
+
+              {/* STEP 2 */}
+              <div className="setup-step">
+                <div className="step-number">2</div>
+                <div className="step-content">
+                  <h4>Generate Pairing Code</h4>
+                  <p>
+                    Generate a temporary 6-character code, then enter it into the Smart Attendance sidebar inside Google Sheets.
+                  </p>
+                  <div className="setup-step-actions">
+                    <button
+                      type="button"
+                      onClick={handleGenerateCode}
+                      disabled={loadingCode}
+                      className="btn btn-primary"
+                    >
+                      <KeyIcon size={15} />
+                      <span>{loadingCode ? "Generating..." : "Generate Pairing Code"}</span>
+                    </button>
+                  </div>
+
+                  {pairingCode && (
+                    <div className="pairing-code-box">
+                      <div className="pairing-code-header">
+                        <span className="pairing-code-label">Active Pairing Code</span>
+                        <button
+                          type="button"
+                          className="copy-btn"
+                          onClick={handleCopyCode}
+                          title="Copy pairing code"
+                        >
+                          {copiedCode ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+                          <span>{copiedCode ? "Copied" : "Copy Code"}</span>
+                        </button>
+                      </div>
+                      <div className="pairing-code-display">{pairingCode}</div>
+                      {expiresAt && (
+                        <small className="pairing-code-expiry">
+                          Expires at: {new Date(expiresAt).toLocaleString()}
+                        </small>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <span className="step-status">{pairingCode ? "Generated" : "Step 2"}</span>
+              </div>
+
+              {/* STEP 3 */}
+              <div className="setup-step">
+                <div className="step-number">3</div>
+                <div className="step-content">
+                  <h4>Verify Connection</h4>
+                  <p>
+                    Once paired in Google Sheets, verify and import your class roster tabs here.
+                  </p>
+                  <div className="setup-step-actions">
+                    <button
+                      type="button"
+                      onClick={checkConnection}
+                      disabled={checkingConnection}
+                      className="btn btn-primary"
+                    >
+                      {checkingConnection ? (
+                        <span className="btn-loading-content">
+                          <span className="spinner" />
+                          <span>Checking...</span>
+                        </span>
+                      ) : (
+                        <>
+                          <CheckCircleIcon size={15} />
+                          <span>Check Connection</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <span className="step-status">
+                  {checkingConnection ? "Checking" : "Waiting"}
+                </span>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {!connected && (
+          <aside className="setup-info-banner">
+            <div className="setup-info-icon">
+              <InfoIcon size={18} />
+            </div>
+            <div>
+              <strong>How to open the Add-on inside Google Sheets</strong>
+              <p>
+                Open your attendance spreadsheet, then click{" "}
+                <strong>Extensions → Smart Attendance → Connect Smart Attendance</strong>. Enter the pairing code generated above and click{" "}
+                <strong>Check Connection</strong>.
+              </p>
+              <a
+                href={YOUTUBE_TUTORIAL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="setup-guide-link"
+              >
+                <PlayCircleIcon size={14} />
+                <span>Need help? View the setup walkthrough</span>
+              </a>
+            </div>
+          </aside>
+        )}
+
+        {/* Account Info */}
+        <section className="setup-account-card">
+          <h4>Signed-In Account</h4>
+          <div className="setup-account-details">
+            <div>
+              <span>Name</span>
+              <strong>{teacher.name}</strong>
+            </div>
+            <div>
+              <span>Account ID</span>
+              <strong className="monospace-tag">{teacher.teacherId}</strong>
+            </div>
+            <div>
+              <span>Email</span>
+              <strong>{teacher.email}</strong>
+            </div>
+            <div>
+              <span>Status</span>
+              <strong className="setup-status-active">Active</strong>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
 }

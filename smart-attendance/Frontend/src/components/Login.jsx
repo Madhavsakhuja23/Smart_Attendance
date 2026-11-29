@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { loginTeacher } from "../api/backendApi";
 import BrandLogo from "./BrandLogo";
+import PasswordInput from "./PasswordInput";
+import { AlertTriangleIcon } from "./Icons";
 
 export default function Login({ onLogin, onSwitchToRegister }) {
   const [email, setEmail] = useState("");
@@ -33,14 +35,12 @@ export default function Login({ onLogin, onSwitchToRegister }) {
   return (
     <div className="auth-page-container">
       <div className="auth-card">
-        {/* Brand Header */}
         <div className="auth-brand-header">
           <BrandLogo className="auth-logo-badge" />
           <h1 className="auth-title">Smart Attendance</h1>
-          <p className="auth-subtitle">Teacher Portal Authentication</p>
+          <p className="auth-subtitle">Institutional Attendance Portal</p>
         </div>
 
-        {/* Tab Switcher */}
         <div className="auth-tab-switch" role="tablist">
           <button
             type="button"
@@ -61,10 +61,9 @@ export default function Login({ onLogin, onSwitchToRegister }) {
           </button>
         </div>
 
-        {/* Login Form */}
         <form onSubmit={handleSubmit} className="auth-form" noValidate>
           <div className="form-group">
-            <label htmlFor="login-email">WORK / UNIVERSITY EMAIL</label>
+            <label htmlFor="login-email">Work / University Email</label>
             <input
               id="login-email"
               type="email"
@@ -77,28 +76,17 @@ export default function Login({ onLogin, onSwitchToRegister }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="login-password">PASSWORD</label>
-            <div className="password-input-wrapper">
-              <input
-                id="login-password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your account password"
-                autoComplete="current-password"
-                required
-              />
-              <button
-                type="button"
-                className="password-toggle-btn"
-                onClick={() => setShowPassword(!showPassword)}
-                title={showPassword ? "Hide password" : "Show password"}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                tabIndex={-1}
-              >
-                {showPassword ? "👁️" : "👁️‍🗨️"}
-              </button>
-            </div>
+            <label htmlFor="login-password">Password</label>
+            <PasswordInput
+              id="login-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your account password"
+              autoComplete="current-password"
+              showPassword={showPassword}
+              onToggleShow={() => setShowPassword((prev) => !prev)}
+              required
+            />
           </div>
 
           <div className="forgot-password-row">
@@ -109,7 +97,8 @@ export default function Login({ onLogin, onSwitchToRegister }) {
 
           {error && (
             <div className="alert error auth-alert" role="alert">
-              <span>⚠ {error}</span>
+              <AlertTriangleIcon size={16} />
+              <span>{error}</span>
             </div>
           )}
 
@@ -125,7 +114,6 @@ export default function Login({ onLogin, onSwitchToRegister }) {
           </button>
         </form>
 
-        {/* Switch Link */}
         <div className="auth-footer-prompt">
           <p>
             Don't have an account?{" "}
@@ -139,7 +127,6 @@ export default function Login({ onLogin, onSwitchToRegister }) {
           </p>
         </div>
 
-        {/* Legal Disclaimer */}
         <div className="auth-legal-note">
           By signing in, you agree to our{" "}
           <Link to="/terms">Terms of Service</Link> and{" "}

@@ -10,18 +10,16 @@ export default function NotFound() {
         </div>
 
         <div className="not-found-icon">404</div>
-
         <h1 className="not-found-title">Page Not Found</h1>
-
         <p className="not-found-description">
-          The page you're looking for doesn't exist or has been moved.
+          The page you&apos;re looking for doesn&apos;t exist or has been moved.
         </p>
 
         <div className="not-found-actions">
           <Link to="/dashboard" className="btn btn-primary not-found-home-btn">
             Go to Dashboard
           </Link>
-          <Link to="/login" className="btn btn-ghost not-found-login-btn">
+          <Link to="/login" className="btn btn-secondary not-found-login-btn">
             Sign In
           </Link>
         </div>

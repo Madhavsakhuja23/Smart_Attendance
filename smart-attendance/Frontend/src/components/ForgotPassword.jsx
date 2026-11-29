@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { forgotPassword } from "../api/backendApi";
 import BrandLogo from "./BrandLogo";
+import { AlertTriangleIcon, MailIcon } from "./Icons";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -32,7 +33,6 @@ export default function ForgotPassword() {
   return (
     <div className="auth-page-container">
       <div className="auth-card">
-        {/* Brand Header */}
         <div className="auth-brand-header">
           <BrandLogo className="auth-logo-badge" />
           <h1 className="auth-title">Smart Attendance</h1>
@@ -41,7 +41,9 @@ export default function ForgotPassword() {
 
         {sent ? (
           <div className="reset-sent-container">
-            <div className="reset-sent-icon">✉️</div>
+            <div className="reset-sent-badge">
+              <MailIcon size={28} />
+            </div>
             <h2 className="reset-sent-title">Check Your Email</h2>
             <p className="reset-sent-description">
               If an account with <strong>{email}</strong> exists, we've sent a
@@ -69,7 +71,7 @@ export default function ForgotPassword() {
 
             <form onSubmit={handleSubmit} className="auth-form" noValidate>
               <div className="form-group">
-                <label htmlFor="forgot-email">WORK / UNIVERSITY EMAIL</label>
+                <label htmlFor="forgot-email">Work / University Email</label>
                 <input
                   id="forgot-email"
                   type="email"
@@ -84,7 +86,8 @@ export default function ForgotPassword() {
 
               {error && (
                 <div className="alert error auth-alert" role="alert">
-                  <span>⚠ {error}</span>
+                  <AlertTriangleIcon size={16} />
+                  <span>{error}</span>
                 </div>
               )}
 
@@ -106,7 +109,6 @@ export default function ForgotPassword() {
           </>
         )}
 
-        {/* Back to Login */}
         <div className="auth-footer-prompt">
           <p>
             Remember your password?{" "}
@@ -119,4 +121,3 @@ export default function ForgotPassword() {
     </div>
   );
 }
-

@@ -1,6 +1,10 @@
 import { useState, useMemo } from "react";
 import { changePassword } from "../api/backendApi";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../context/useToast";
+import PasswordInput from "./PasswordInput";
+import PasswordStrengthChecklist from "./PasswordStrengthChecklist";
+import { isPasswordStrong } from "../utils/passwordValidation";
+import { AlertTriangleIcon, LockIcon, ShieldIcon } from "./Icons";
 
 export default function ForceChangePasswordModal({ user, onSuccess, onLogout }) {
   const { showToast } = useToast();
@@ -17,19 +21,10 @@ export default function ForceChangePasswordModal({ user, onSuccess, onLogout }) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  // Real-time password requirement checklist
-  const requirements = useMemo(() => {
-    return [
-      { id: "len", label: "At least 8 characters", met: newPassword.length >= 8 },
-      { id: "upper", label: "At least one uppercase letter (A-Z)", met: /[A-Z]/.test(newPassword) },
-      { id: "lower", label: "At least one lowercase letter (a-z)", met: /[a-z]/.test(newPassword) },
-      { id: "num", label: "At least one number (0-9)", met: /[0-9]/.test(newPassword) },
-      { id: "sym", label: "At least one special symbol (!@#$%^&* etc.)", met: /[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?~`]/.test(newPassword) },
-      { id: "match", label: "Passwords match", met: confirmNewPassword.length > 0 && newPassword === confirmNewPassword }
-    ];
-  }, [newPassword, confirmNewPassword]);
-
-  const allMet = requirements.slice(0, 5).every((r) => r.met) && newPassword === confirmNewPassword;
+  const allMet = useMemo(
+    () => isPasswordStrong(newPassword) && newPassword === confirmNewPassword,
+    [newPassword, confirmNewPassword]
+  );
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -53,7 +48,7 @@ export default function ForceChangePasswordModal({ user, onSuccess, onLogout }) 
     try {
       setLoading(true);
       await changePassword(token, currentPassword, newPassword, confirmNewPassword);
-      showToast("Password updated successfully! Welcome to your dashboard.", "success");
+      showToast("Password updated successfully. Welcome to your dashboard.", "success");
       onSuccess();
     } catch (err) {
       setError(err.message || "Failed to update password. Please check your temporary password.");
@@ -73,7 +68,9 @@ export default function ForceChangePasswordModal({ user, onSuccess, onLogout }) 
       >
         <div className="modal-header">
           <div className="force-password-header-text">
-            <span className="force-password-icon">🔐</span>
+            <span className="force-password-icon-box">
+              <LockIcon size={20} />
+            </span>
             <div>
               <h3 id="force-password-title" className="modal-title">
                 Password Change Required
@@ -87,113 +84,73 @@ export default function ForceChangePasswordModal({ user, onSuccess, onLogout }) 
 
         <div className="modal-body">
           <div className="admin-modal-info-box" style={{ marginBottom: "18px" }}>
-            <span className="info-box-icon">👋</span>
+            <span className="info-box-icon">
+              <ShieldIcon size={18} />
+            </span>
             <div className="info-box-text">
-              <strong>Welcome, {user?.name || "Teacher"}!</strong>
+              <strong>Welcome, {user?.name || "Teacher"}</strong>
               <p>
-                An administrator provisioned your account with an initial temporary password.
-                For your security, please create your own personal password to proceed.
+                An administrator provisioned your account with a temporary password.
+                Please establish your own confidential password to proceed.
               </p>
             </div>
           </div>
 
           <form onSubmit={handleSubmit} className="force-password-form" noValidate>
-            {/* Current / Temporary Password */}
             <div className="form-group">
-              <label htmlFor="force-current-pwd">CURRENT (TEMPORARY) PASSWORD *</label>
-              <div className="password-input-wrapper">
-                <input
-                  id="force-current-pwd"
-                  type={showCurrentPassword ? "text" : "password"}
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="Enter the password from your email"
-                  required
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                  title={showCurrentPassword ? "Hide password" : "Show password"}
-                  aria-label={showCurrentPassword ? "Hide password" : "Show password"}
-                  tabIndex={-1}
-                >
-                  {showCurrentPassword ? "👁️" : "👁️‍🗨️"}
-                </button>
-              </div>
+              <label htmlFor="force-current-pwd">Current (Temporary) Password *</label>
+              <PasswordInput
+                id="force-current-pwd"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="Enter the password from your email"
+                showPassword={showCurrentPassword}
+                onToggleShow={() => setShowCurrentPassword((prev) => !prev)}
+                autoFocus
+                required
+              />
             </div>
 
-            {/* New Password */}
             <div className="form-group">
-              <label htmlFor="force-new-pwd">NEW PERSONAL PASSWORD *</label>
-              <div className="password-input-wrapper">
-                <input
-                  id="force-new-pwd"
-                  type={showNewPassword ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Create a strong new password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowNewPassword(!showNewPassword)}
-                  title={showNewPassword ? "Hide password" : "Show password"}
-                  aria-label={showNewPassword ? "Hide password" : "Show password"}
-                  tabIndex={-1}
-                >
-                  {showNewPassword ? "👁️" : "👁️‍🗨️"}
-                </button>
-              </div>
+              <label htmlFor="force-new-pwd">New Personal Password *</label>
+              <PasswordInput
+                id="force-new-pwd"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Create a strong new password"
+                showPassword={showNewPassword}
+                onToggleShow={() => setShowNewPassword((prev) => !prev)}
+                required
+              />
             </div>
 
-            {/* Confirm New Password */}
             <div className="form-group">
-              <label htmlFor="force-confirm-pwd">CONFIRM NEW PASSWORD *</label>
-              <div className="password-input-wrapper">
-                <input
-                  id="force-confirm-pwd"
-                  type={showConfirmPassword ? "text" : "password"}
-                  value={confirmNewPassword}
-                  onChange={(e) => setConfirmNewPassword(e.target.value)}
-                  placeholder="Re-enter your new password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  title={showConfirmPassword ? "Hide password" : "Show password"}
-                  aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                  tabIndex={-1}
-                >
-                  {showConfirmPassword ? "👁️" : "👁️‍🗨️"}
-                </button>
-              </div>
+              <label htmlFor="force-confirm-pwd">Confirm New Password *</label>
+              <PasswordInput
+                id="force-confirm-pwd"
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+                placeholder="Re-enter your new password"
+                showPassword={showConfirmPassword}
+                onToggleShow={() => setShowConfirmPassword((prev) => !prev)}
+                required
+              />
             </div>
 
-            {/* Password Requirements Checklist */}
-            <div className="password-requirements-checklist">
-              <span className="requirements-title">PASSWORD REQUIREMENTS:</span>
-              <ul className="requirements-list">
-                {requirements.map((req) => (
-                  <li key={req.id} className={req.met ? "req-met" : "req-unmet"}>
-                    <span className="req-icon">{req.met ? "✓" : "○"}</span>
-                    <span>{req.label}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <PasswordStrengthChecklist
+              password={newPassword}
+              confirmPassword={confirmNewPassword}
+              showMatch
+            />
 
             {error && (
-              <div className="alert error auth-alert" role="alert" style={{ marginTop: "14px" }}>
-                <span>⚠ {error}</span>
+              <div className="alert error auth-alert" role="alert">
+                <AlertTriangleIcon size={16} />
+                <span>{error}</span>
               </div>
             )}
 
-            <div className="modal-actions" style={{ marginTop: "24px" }}>
+            <div className="modal-actions" style={{ marginTop: "20px" }}>
               <button
                 type="button"
                 className="btn btn-ghost"

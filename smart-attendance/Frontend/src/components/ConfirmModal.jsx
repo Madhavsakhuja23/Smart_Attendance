@@ -1,4 +1,5 @@
 import Modal from "./Modal";
+import { AlertTriangleIcon, InfoIcon } from "./Icons";
 
 export default function ConfirmModal({
   isOpen,
@@ -20,7 +21,7 @@ export default function ConfirmModal({
               isDestructive ? "badge-destructive" : "badge-info"
             }`}
           >
-            {isDestructive ? "⚠" : "ℹ"}
+            {isDestructive ? <AlertTriangleIcon size={20} /> : <InfoIcon size={20} />}
           </div>
           <div className="confirm-modal-text">
             <p className="confirm-modal-message">{message}</p>

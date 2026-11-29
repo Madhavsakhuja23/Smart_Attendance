@@ -2,10 +2,21 @@ import { useState, useEffect } from "react";
 import { getAddonConnectionStatus } from "../services/api";
 import { disconnectGoogleSheets, changePassword } from "../api/backendApi";
 import ConfirmModal from "./ConfirmModal";
-import { useToast } from "../context/ToastContext";
+import PasswordInput from "./PasswordInput";
+import PasswordStrengthChecklist from "./PasswordStrengthChecklist";
+import { isPasswordStrong } from "../utils/passwordValidation";
+import { useToast } from "../context/useToast";
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  CopyIcon,
+  LockIcon,
+  SlidersIcon,
+  SpreadsheetIcon,
+  UserIcon
+} from "./Icons";
 
 export default function Settings({ user, onDisconnectAddon }) {
-  const token = sessionStorage.getItem("token");
   const { showToast } = useToast();
 
   // Connection state
@@ -14,6 +25,7 @@ export default function Settings({ user, onDisconnectAddon }) {
   const [disconnecting, setDisconnecting] = useState(false);
   const [showDisconnectModal, setShowDisconnectModal] = useState(false);
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedAccountId, setCopiedAccountId] = useState(false);
 
   // Change Password state
   const [currentPassword, setCurrentPassword] = useState("");
@@ -21,28 +33,34 @@ export default function Settings({ user, onDisconnectAddon }) {
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [showCurrentPwd, setShowCurrentPwd] = useState(false);
   const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
   const [pwdLoading, setPwdLoading] = useState(false);
   const [pwdError, setPwdError] = useState(null);
   const [pwdSuccess, setPwdSuccess] = useState(null);
 
   useEffect(() => {
-    fetchStatus();
-  }, []);
+    let active = true;
 
-  async function fetchStatus() {
-    try {
-      setLoadingConn(true);
-      const res = await getAddonConnectionStatus();
-      setConnection(res);
-    } catch (err) {
-      setConnection(null);
-    } finally {
-      setLoadingConn(false);
-    }
-  }
+    (async () => {
+      try {
+        setLoadingConn(true);
+        const res = await getAddonConnectionStatus();
+        if (active) setConnection(res);
+      } catch {
+        if (active) setConnection(null);
+      } finally {
+        if (active) setLoadingConn(false);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleConfirmDisconnect() {
     try {
+      const token = sessionStorage.getItem("token");
       setDisconnecting(true);
       await disconnectGoogleSheets(token);
       showToast("Google Sheets disconnected successfully.", "success");
@@ -65,6 +83,15 @@ export default function Settings({ user, onDisconnectAddon }) {
     });
   }
 
+  function handleCopyAccountId(id) {
+    if (!id) return;
+    navigator.clipboard.writeText(id).then(() => {
+      setCopiedAccountId(true);
+      showToast("Account ID copied to clipboard", "info");
+      setTimeout(() => setCopiedAccountId(false), 2000);
+    });
+  }
+
   async function handleChangePassword(e) {
     e.preventDefault();
     setPwdError(null);
@@ -80,7 +107,13 @@ export default function Settings({ user, onDisconnectAddon }) {
       return;
     }
 
+    if (!isPasswordStrong(newPassword)) {
+      setPwdError("New password must meet all complexity requirements below.");
+      return;
+    }
+
     try {
+      const token = sessionStorage.getItem("token");
       setPwdLoading(true);
       const res = await changePassword(
         token,
@@ -106,49 +139,68 @@ export default function Settings({ user, onDisconnectAddon }) {
   return (
     <div className="settings-page">
       <div className="settings-header">
-        <div className="settings-header-icon">⚙</div>
+        <div className="settings-header-icon">
+          <SlidersIcon size={20} />
+        </div>
         <div>
           <h2>Account Settings</h2>
           <p className="settings-subtitle">
-            Manage your teacher profile credentials, connected Google Sheets, and account security.
+            Manage your faculty profile credentials, connected Google Sheets, and account security.
           </p>
         </div>
       </div>
 
       {/* Profile Info */}
-      <div className="settings-card">
+      <section className="settings-card">
         <div className="settings-card-header">
-          <div className="card-icon-badge">👤</div>
+          <div className="card-icon-badge">
+            <UserIcon size={18} />
+          </div>
           <div>
             <h3>Profile Information</h3>
-            <p>Your institutional teacher profile details</p>
+            <p>Your institutional faculty profile details</p>
           </div>
         </div>
 
         <div className="settings-grid">
           <div className="setting-item">
-            <span className="setting-label">FULL NAME</span>
+            <span className="setting-label">Full Name</span>
             <p className="setting-value">{user?.name || "N/A"}</p>
           </div>
           <div className="setting-item">
-            <span className="setting-label">ACCOUNT ID</span>
-            <p className="setting-value monospace-tag">{user?.teacherId || "N/A"}</p>
+            <span className="setting-label">Account ID</span>
+            <div className="copyable-input-row">
+              <code className="setting-value monospace-tag">{user?.teacherId || "N/A"}</code>
+              {user?.teacherId && (
+                <button
+                  type="button"
+                  className="copy-btn"
+                  onClick={() => handleCopyAccountId(user.teacherId)}
+                  title="Copy Account ID"
+                >
+                  {copiedAccountId ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+                  <span>{copiedAccountId ? "Copied" : "Copy"}</span>
+                </button>
+              )}
+            </div>
           </div>
           <div className="setting-item">
-            <span className="setting-label">REGISTERED EMAIL</span>
+            <span className="setting-label">Registered Email</span>
             <p className="setting-value">{user?.email || "N/A"}</p>
           </div>
           <div className="setting-item">
-            <span className="setting-label">ACCOUNT ROLE</span>
+            <span className="setting-label">Account Role</span>
             <p className="setting-value role-badge">{user?.role || "Teacher"}</p>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Google Integration Settings */}
-      <div className="settings-card">
+      <section className="settings-card">
         <div className="settings-card-header">
-          <div className="card-icon-badge sheets-icon-badge">📊</div>
+          <div className="card-icon-badge sheets-icon-badge">
+            <SpreadsheetIcon size={18} />
+          </div>
           <div>
             <h3>Google Sheets Connection</h3>
             <p>Live integration status with your Google Workspace Spreadsheet</p>
@@ -163,20 +215,20 @@ export default function Settings({ user, onDisconnectAddon }) {
         ) : connection?.connected ? (
           <div className="connection-details-box">
             <div className="connection-badge connected">
-              <span className="status-dot green animate-pulse"></span>
+              <span className="status-dot green animate-pulse" />
               <span>Connected to Google Sheets</span>
             </div>
 
-            <div className="settings-grid" style={{ marginTop: "16px" }}>
+            <div className="settings-grid settings-grid-3" style={{ marginTop: "16px" }}>
               <div className="setting-item">
-                <span className="setting-label">CONNECTED SPREADSHEET</span>
-                <p className="setting-value font-semibold">
+                <span className="setting-label">Connected Spreadsheet</span>
+                <p className="setting-value">
                   {connection.teacher?.spreadsheetName || "Google Sheet"}
                 </p>
               </div>
 
               <div className="setting-item">
-                <span className="setting-label">SPREADSHEET ID</span>
+                <span className="setting-label">Spreadsheet ID</span>
                 <div className="copyable-input-row">
                   <code className="monospace-tag spreadsheet-id-tag">
                     {connection.teacher?.spreadsheetId}
@@ -187,13 +239,14 @@ export default function Settings({ user, onDisconnectAddon }) {
                     onClick={() => handleCopySpreadsheetId(connection.teacher?.spreadsheetId)}
                     title="Copy ID"
                   >
-                    {copiedId ? "✓ Copied" : "Copy"}
+                    {copiedId ? <CheckIcon size={13} /> : <CopyIcon size={13} />}
+                    <span>{copiedId ? "Copied" : "Copy"}</span>
                   </button>
                 </div>
               </div>
 
               <div className="setting-item">
-                <span className="setting-label">AUTHORIZED GOOGLE ACCOUNT</span>
+                <span className="setting-label">Authorized Google Account</span>
                 <p className="setting-value">
                   {connection.teacher?.googleEmail || "Connected via Add-on"}
                 </p>
@@ -220,7 +273,7 @@ export default function Settings({ user, onDisconnectAddon }) {
         ) : (
           <div className="connection-empty-box">
             <div className="connection-badge disconnected">
-              <span className="status-dot red"></span>
+              <span className="status-dot red" />
               <span>Not Connected</span>
             </div>
             <p className="connection-empty-text">
@@ -228,83 +281,84 @@ export default function Settings({ user, onDisconnectAddon }) {
             </p>
           </div>
         )}
-      </div>
+      </section>
 
       {/* Change Password Form */}
-      <div className="settings-card">
+      <section className="settings-card">
         <div className="settings-card-header">
-          <div className="card-icon-badge security-icon-badge">🔒</div>
+          <div className="card-icon-badge security-icon-badge">
+            <LockIcon size={18} />
+          </div>
           <div>
             <h3>Change Password</h3>
-            <p>Update your teacher portal password regularly for enhanced security</p>
+            <p>Update your portal password periodically to protect your account</p>
           </div>
         </div>
 
         <form onSubmit={handleChangePassword} className="settings-form">
           <div className="form-group">
-            <label>CURRENT PASSWORD</label>
-            <div className="password-input-wrapper">
-              <input
-                type={showCurrentPwd ? "text" : "password"}
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="Enter current password"
-                required
-              />
-              <button
-                type="button"
-                className="password-toggle-btn"
-                onClick={() => setShowCurrentPwd(!showCurrentPwd)}
-                title={showCurrentPwd ? "Hide" : "Show"}
-              >
-                {showCurrentPwd ? "👁️" : "👁️‍🗨️"}
-              </button>
-            </div>
+            <label htmlFor="settings-current-pwd">Current Password</label>
+            <PasswordInput
+              id="settings-current-pwd"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="Enter current password"
+              autoComplete="current-password"
+              showPassword={showCurrentPwd}
+              onToggleShow={() => setShowCurrentPwd((prev) => !prev)}
+              required
+            />
           </div>
 
           <div className="form-row">
             <div className="form-group">
-              <label>NEW PASSWORD</label>
-              <div className="password-input-wrapper">
-                <input
-                  type={showNewPwd ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Enter new strong password"
-                  required
-                />
-                <button
-                  type="button"
-                  className="password-toggle-btn"
-                  onClick={() => setShowNewPwd(!showNewPwd)}
-                  title={showNewPwd ? "Hide" : "Show"}
-                >
-                  {showNewPwd ? "👁️" : "👁️‍🗨️"}
-                </button>
-              </div>
+              <label htmlFor="settings-new-pwd">New Password</label>
+              <PasswordInput
+                id="settings-new-pwd"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Enter new strong password"
+                autoComplete="new-password"
+                showPassword={showNewPwd}
+                onToggleShow={() => setShowNewPwd((prev) => !prev)}
+                required
+              />
             </div>
 
             <div className="form-group">
-              <label>CONFIRM NEW PASSWORD</label>
-              <input
-                type="password"
+              <label htmlFor="settings-confirm-pwd">Confirm New Password</label>
+              <PasswordInput
+                id="settings-confirm-pwd"
                 value={confirmNewPassword}
                 onChange={(e) => setConfirmNewPassword(e.target.value)}
                 placeholder="Re-enter new password"
+                autoComplete="new-password"
+                showPassword={showConfirmPwd}
+                onToggleShow={() => setShowConfirmPwd((prev) => !prev)}
+                className={confirmNewPassword && newPassword !== confirmNewPassword ? "input-error" : ""}
                 required
               />
             </div>
           </div>
 
-          <div className="password-guide-banner">
-            <span className="guide-icon">ℹ</span>
-            <span>
-              Password must be at least 8 characters and contain at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character.
-            </span>
-          </div>
+          <PasswordStrengthChecklist
+            password={newPassword}
+            confirmPassword={confirmNewPassword}
+            showMatch
+          />
 
-          {pwdError && <div className="alert error">⚠ {pwdError}</div>}
-          {pwdSuccess && <div className="alert success">✓ {pwdSuccess}</div>}
+          {pwdError && (
+            <div className="alert error" role="alert">
+              <AlertTriangleIcon size={16} />
+              <span>{pwdError}</span>
+            </div>
+          )}
+          {pwdSuccess && (
+            <div className="alert success" role="status">
+              <CheckIcon size={16} />
+              <span>{pwdSuccess}</span>
+            </div>
+          )}
 
           <div className="settings-form-actions">
             <button type="submit" disabled={pwdLoading} className="btn btn-primary">
@@ -312,9 +366,8 @@ export default function Settings({ user, onDisconnectAddon }) {
             </button>
           </div>
         </form>
-      </div>
+      </section>
 
-      {/* Disconnect Confirmation Modal */}
       <ConfirmModal
         isOpen={showDisconnectModal}
         onClose={() => setShowDisconnectModal(false)}

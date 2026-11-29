@@ -1,46 +1,60 @@
+import { useState } from "react";
+import DocumentPageLayout from "../components/DocumentPageLayout";
+
+const FAQS = [
+  {
+    q: "How does Smart Attendance System work with Google Sheets™?",
+    a: "Smart Attendance System uses a Google Sheets™ Editor Add-on that links your spreadsheet to our web platform. When you trigger attendance or fetch rosters from the web app, commands are queued and executed inside your Sheet."
+  },
+  {
+    q: "Do I need to host a separate Google Apps Script Web App?",
+    a: "No. The system uses our integrated Command Bridge architecture. You install the Editor Add-on once and pair it using a single-use pairing code."
+  },
+  {
+    q: "How do students scan QR codes?",
+    a: "Teachers generate and email personalized QR badges to students directly from the session portal. Students present their QR badge to the teacher's camera scanner, which verifies the session and marks attendance."
+  },
+  {
+    q: "What happens if an email fails during dispatch?",
+    a: "The system automatically retries failed email dispatches up to 3 times. The live progress bar reports sent, failed, pending, and retrying counts."
+  },
+  {
+    q: "Can I disconnect a Google Sheet from my account?",
+    a: "Yes. Visit Account Settings in the web portal or use the Disconnect option in the Google Sheets™ Add-on sidebar."
+  }
+];
+
 export default function FAQ() {
-    const faqs = [
-        {
-            q: "How does Smart Attendance System work with Google Sheets™?",
-            a: "Smart Attendance System uses a Google Sheets™ Editor Add-on that links your spreadsheet to our web platform. When you trigger attendance or fetch rosters from the web app, commands are passed to the Add-on running inside your Sheet."
-        },
-        {
-            q: "Do I need to host a separate Google Apps Script Web App?",
-            a: "No. The system uses our integrated Command Bridge architecture. You only install the Editor Add-on once and pair it using a 6-digit code."
-        },
-        {
-            q: "How do students scan QR codes?",
-            a: "Teachers can generate and email personalized QR codes to students directly from the portal. Students present their QR code to the teacher's device, which scans the QR code and instantly marks attendance."
-        },
-        {
-            q: "What happens if an email fails during dispatch?",
-            a: "The system automatically retries failed email dispatches up to 3 times. The progress bar displays real-time progress showing sent, failed, and pending emails."
-        },
-        {
-            q: "Can I disconnect a Google Sheet from my account?",
-            a: "Yes. Go to Account Settings in the web portal or use the Disconnect menu item in the Google Sheets™ Add-on."
-        }
-    ];
+  const [openIndex, setOpenIndex] = useState(0);
 
-    return (
-        <div className="legal-page">
-            <div className="legal-container">
-                <h1>Frequently Asked Questions</h1>
-                <p className="subtitle">Find quick answers to common questions about Smart Attendance System.</p>
-
-                <div className="faq-list" style={{ marginTop: "25px" }}>
-                    {faqs.map((faq, index) => (
-                        <div key={index} className="faq-item" style={{ marginBottom: "20px", padding: "18px", background: "rgba(255,255,255,0.03)", borderRadius: "8px", border: "1px solid rgba(255,255,255,0.08)" }}>
-                            <h3 style={{ marginBottom: "8px", fontSize: "1.1rem" }}>{faq.q}</h3>
-                            <p style={{ color: "var(--text-secondary)", margin: 0 }}>{faq.a}</p>
-                        </div>
-                    ))}
-                </div>
-
-                <p style={{ marginTop: "30px", fontSize: "0.82rem", color: "var(--text-muted)", borderTop: "1px solid var(--border-subtle)", paddingTop: "16px" }}>
-                    Google Sheets™ is a trademark of Google LLC. Smart Attendance System is an independent application.
-                </p>
+  return (
+    <DocumentPageLayout
+      eyebrow="Help Center"
+      title="Frequently Asked Questions"
+      subtitle="Clear answers to common questions about Smart Attendance System workflows and integrations."
+      disclaimer="Google Sheets™ is a trademark of Google LLC. Smart Attendance System is an independent application."
+    >
+      <div className="faq-list">
+        {FAQS.map((faq, index) => {
+          const isOpen = openIndex === index;
+          return (
+            <div key={faq.q} className={`faq-item ${isOpen ? "open" : ""}`}>
+              <button
+                type="button"
+                className="faq-trigger"
+                aria-expanded={isOpen}
+                onClick={() => setOpenIndex(isOpen ? -1 : index)}
+              >
+                <span>{faq.q}</span>
+                <span className="faq-toggle-symbol" aria-hidden="true">
+                  {isOpen ? "−" : "+"}
+                </span>
+              </button>
+              {isOpen && <p className="faq-answer">{faq.a}</p>}
             </div>
-        </div>
-    );
+          );
+        })}
+      </div>
+    </DocumentPageLayout>
+  );
 }

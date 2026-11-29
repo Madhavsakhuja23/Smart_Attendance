@@ -73,8 +73,10 @@ const attendanceCommandSchema = new mongoose.Schema(
     }
 );
 
-// Compound index for command polling
+// Compound indexes for fast Add-on polling and stuck-command recovery
 attendanceCommandSchema.index({ teacherId: 1, status: 1, createdAt: 1 });
+attendanceCommandSchema.index({ teacherId: 1, spreadsheetId: 1, status: 1, createdAt: 1 });
+attendanceCommandSchema.index({ teacherId: 1, spreadsheetId: 1, status: 1, updatedAt: 1 });
 // TTL index: auto-delete expired commands after 24 hours
 attendanceCommandSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 86400 });
 

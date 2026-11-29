@@ -2,7 +2,7 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
-const dotenv = require("dotenv");
+const mongoose = require("mongoose");
 const compression = require("compression");
 const helmet = require("helmet");
 
@@ -15,6 +15,7 @@ const teacherRoutes = require("./routes/teacherRoutes");
 const addonRoutes = require("./routes/addonRoutes");
 
 const app = express();
+app.set("trust proxy", 1);
 
 connectDB();
 
@@ -36,8 +37,6 @@ app.use(helmet({
 const FRONTEND_URL =
     process.env.FRONTEND_URL ||
     "https://www.smartattendancesystem.in";
-
-const isProduction = process.env.NODE_ENV === "production";
 
 // Base origins that are ALWAYS allowed (both with and without www)
 const allowedOrigins = [
@@ -179,6 +178,18 @@ app.use("/api/addon", addonRoutes);
 
 
 // ==========================================
+// 404 FOR UNKNOWN API ROUTES
+// ==========================================
+
+app.use("/api", (req, res) => {
+    res.status(404).json({
+        status: "error",
+        message: "API endpoint not found."
+    });
+});
+
+
+// ==========================================
 // GENERIC ERROR HANDLER
 // ==========================================
 
@@ -193,13 +204,28 @@ app.use((err, req, res, next) => {
 
 
 // ==========================================
-// START
+// START & GRACEFUL SHUTDOWN
 // ==========================================
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, "0.0.0.0", () => {
+const server = app.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
 });
+
+const shutdown = async (signal) => {
+    console.log(`${signal} received, shutting down gracefully...`);
+    server.close(async () => {
+        try {
+            await mongoose.connection.close();
+        } catch (err) {
+            console.error("Error closing MongoDB connection:", err.message);
+        }
+        process.exit(0);
+    });
+};
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 module.exports = app;

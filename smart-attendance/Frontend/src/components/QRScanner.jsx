@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode";
+import { AlertTriangleIcon, CheckIcon } from "./Icons";
 
 export default function QRScanner({ onScan }) {
   const scannerRef = useRef(null);
@@ -27,7 +28,7 @@ export default function QRScanner({ onScan }) {
 
         const scanner = new Html5Qrcode(elementId, {
           formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-          verbose: false,
+          verbose: false
         });
         scannerRef.current = scanner;
 
@@ -46,12 +47,18 @@ export default function QRScanner({ onScan }) {
               try {
                 qrData = JSON.parse(decodedText);
               } catch {
-                if (mountedRef.current) { setError("Invalid QR code format."); setSuccess(""); }
+                if (mountedRef.current) {
+                  setError("Invalid QR code format.");
+                  setSuccess("");
+                }
                 return;
               }
 
               if (!qrData.className || !qrData.rollNumber || !qrData.date || !qrData.sessionId) {
-                if (mountedRef.current) { setError("Not a valid attendance QR."); setSuccess(""); }
+                if (mountedRef.current) {
+                  setError("Not a valid attendance QR.");
+                  setSuccess("");
+                }
                 return;
               }
 
@@ -59,27 +66,39 @@ export default function QRScanner({ onScan }) {
               if (scannedRollsRef.current.has(rollKey)) {
                 if (mountedRef.current) {
                   setError("");
-                  setSuccess(`Roll ${qrData.rollNumber} — Already marked ✓`);
+                  setSuccess(`Roll ${qrData.rollNumber} — Already marked`);
                 }
-                setTimeout(() => { processingRef.current = false; }, 500);
+                setTimeout(() => {
+                  processingRef.current = false;
+                }, 500);
                 return;
               }
 
-              if (mountedRef.current) { setError(""); setSuccess("Verifying..."); }
+              if (mountedRef.current) {
+                setError("");
+                setSuccess("Verifying...");
+              }
 
               await onScan(qrData);
               scannedRollsRef.current.add(rollKey);
 
               if (mountedRef.current) {
                 setError("");
-                setSuccess(`Roll ${qrData.rollNumber} — Marked Present ✓`);
+                setSuccess(`Roll ${qrData.rollNumber} — Marked Present`);
               }
 
-              setTimeout(() => { if (mountedRef.current) setSuccess(""); }, 4000);
+              setTimeout(() => {
+                if (mountedRef.current) setSuccess("");
+              }, 4000);
             } catch (err) {
-              if (mountedRef.current) { setSuccess(""); setError(err.message || "Scan failed."); }
+              if (mountedRef.current) {
+                setSuccess("");
+                setError(err.message || "Scan failed.");
+              }
             } finally {
-              setTimeout(() => { processingRef.current = false; }, 800);
+              setTimeout(() => {
+                processingRef.current = false;
+              }, 800);
             }
           },
           () => {}
@@ -100,7 +119,9 @@ export default function QRScanner({ onScan }) {
       }
     }
 
-    const timer = setTimeout(() => { if (mountedRef.current) startScanner(); }, 150);
+    const timer = setTimeout(() => {
+      if (mountedRef.current) startScanner();
+    }, 150);
 
     return () => {
       mountedRef.current = false;
@@ -109,9 +130,22 @@ export default function QRScanner({ onScan }) {
       scannerRef.current = null;
 
       if (scanner && scanningRef.current) {
-        scanner.stop()
-          .then(() => { try { scanner.clear(); } catch {} })
-          .catch(() => { try { scanner.clear(); } catch {} });
+        scanner
+          .stop()
+          .then(() => {
+            try {
+              scanner.clear();
+            } catch {
+              /* ignore scanner clear error during unmount */
+            }
+          })
+          .catch(() => {
+            try {
+              scanner.clear();
+            } catch {
+              /* ignore scanner clear error during unmount */
+            }
+          });
         scanningRef.current = false;
       }
     };
@@ -119,10 +153,11 @@ export default function QRScanner({ onScan }) {
 
   return (
     <div className="scanner-wrapper">
-
       {success && (
-        <div className="scanner-success">
-          <div className="success-icon">✓</div>
+        <div className="scanner-success" role="status">
+          <div className="success-icon">
+            <CheckIcon size={16} />
+          </div>
           <div className="success-content">
             <strong>{success}</strong>
             <span>Recorded in the attendance sheet</span>
@@ -130,24 +165,25 @@ export default function QRScanner({ onScan }) {
         </div>
       )}
 
-      {error && <div className="scanner-error">⚠ {error}</div>}
+      {error && (
+        <div className="alert error" role="alert">
+          <AlertTriangleIcon size={16} />
+          <span>{error}</span>
+        </div>
+      )}
 
-      <div style={{ position: "relative" }}>
+      <div className="scanner-viewport">
         <div id="attendance-qr-reader" className="qr-reader" />
-
-        {/* Scan overlay with animated line + corner markers */}
         <div className="scanner-overlay">
           <div className="scan-frame">
-            <div className="scan-corner-bl" />
-            <div className="scan-corner-br" />
             <div className="scan-line" />
           </div>
         </div>
       </div>
 
       <div className="scanner-instruction">
-        <strong>Point at student's QR code</strong>
-        <span>Hold steady — it scans automatically</span>
+        <strong>Point camera at student's QR code</strong>
+        <span>Hold steady — attendance marks automatically</span>
       </div>
     </div>
   );

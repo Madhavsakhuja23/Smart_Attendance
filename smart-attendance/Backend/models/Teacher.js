@@ -146,9 +146,10 @@ const teacherSchema = new mongoose.Schema(
     }
 );
 
-// Indexes for fast lookup during add-on auth, pairing, and password reset
+// Indexes for fast lookup during add-on auth, pairing, password reset, and admin sorting
 teacherSchema.index({ connectionTokenHash: 1 });
 teacherSchema.index({ pairingCodeHash: 1 });
 teacherSchema.index({ resetTokenHash: 1 });
+teacherSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model("Teacher", teacherSchema);
